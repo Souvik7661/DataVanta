@@ -3,6 +3,7 @@ import type { ScreenView, WorkflowStepItem } from './types';
 import { Sidebar } from './components/Sidebar';
 import { HeaderBar } from './components/HeaderBar';
 import { NavigationDock } from './components/NavigationDock';
+import { MasterDesignBoard } from './components/MasterDesignBoard';
 import { LandingScreen } from './components/screens/LandingScreen';
 import { AuthScreen } from './components/screens/AuthScreen';
 import { DashboardScreen } from './components/screens/DashboardScreen';
@@ -15,9 +16,11 @@ import { ResultsDownloadScreen } from './components/screens/ResultsDownloadScree
 
 export function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenView>('landing');
+  const [viewMode, setViewMode] = useState<'app' | 'board'>('board');
   const [currentFilename, setCurrentFilename] = useState('Sales_March.xlsx');
   const [currentRows, setCurrentRows] = useState(12450);
   const [currentCols, setCurrentCols] = useState(18);
+  const [backendOnline, setBackendOnline] = useState(false);
 
   const defaultSteps: WorkflowStepItem[] = [
     {
@@ -69,19 +72,13 @@ export function App() {
 
   const [steps, setSteps] = useState<WorkflowStepItem[]>(defaultSteps);
 
-  // Check backend health asynchronously
-  const [backendOnline, setBackendOnline] = useState(false);
   useEffect(() => {
     fetch('/v1/health')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.status === 'healthy') {
-          setBackendOnline(true);
-        }
+        if (data?.status === 'healthy') setBackendOnline(true);
       })
-      .catch(() => {
-        setBackendOnline(false);
-      });
+      .catch(() => setBackendOnline(false));
   }, []);
 
   const handleFileLoaded = (filename: string, rows: number, cols: number) => {
@@ -90,27 +87,42 @@ export function App() {
     setCurrentCols(cols);
   };
 
+  const handleSelectScreenFromBoard = (screen: ScreenView) => {
+    setCurrentScreen(screen);
+    setViewMode('app');
+  };
+
   const isStandaloneLayout = currentScreen === 'landing' || currentScreen === 'auth';
 
   return (
-    <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col relative font-sans">
-      {/* Top Floating Screen Dock for Immediate Review */}
+    <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col relative font-sans selection:bg-amber-500 selection:text-black">
       <NavigationDock
         currentScreen={currentScreen}
-        onSelectScreen={(screen) => setCurrentScreen(screen)}
+        onSelectScreen={(screen) => {
+          setCurrentScreen(screen);
+          setViewMode('app');
+        }}
+        viewMode={viewMode}
+        onToggleViewMode={setViewMode}
       />
-
-      {isStandaloneLayout ? (
-        <div className="flex-1 w-full flex flex-col">
+      {viewMode === 'board' ? (
+        <main className="flex-1 w-full pb-20 transition-all duration-500 ease-in-out">
+          <MasterDesignBoard
+            onSelectScreen={handleSelectScreenFromBoard}
+            steps={steps}
+            filename={currentFilename}
+            rows={currentRows}
+            cols={currentCols}
+          />
+        </main>
+      ) : isStandaloneLayout ? (
+        <div className="flex-1 w-full flex flex-col transition-all duration-300 ease-in-out">
           {currentScreen === 'landing' && <LandingScreen onNavigate={setCurrentScreen} />}
           {currentScreen === 'auth' && <AuthScreen onNavigate={setCurrentScreen} />}
         </div>
       ) : (
-        <div className="flex-1 flex flex-row overflow-hidden min-h-screen">
-          {/* Workspace Sidebar */}
+        <div className="flex-1 flex flex-row overflow-hidden min-h-screen transition-all duration-300 ease-in-out">
           <Sidebar currentScreen={currentScreen} onNavigate={setCurrentScreen} />
-
-          {/* Main Content Area */}
           <div className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-20">
             <HeaderBar backendOnline={backendOnline} />
             <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
@@ -133,7 +145,7 @@ export function App() {
                 <ReviewApproveScreen
                   onNavigate={setCurrentScreen}
                   steps={steps}
-                  onStartExecution={() => {}}
+                  onStartExecution={() => setCurrentScreen('execution')}
                 />
               )}
               {currentScreen === 'execution' && (

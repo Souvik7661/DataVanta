@@ -8,234 +8,179 @@ export const HologramHeroCanvas: React.FC = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
-    let animationFrameId: number;
-    let width = (canvas.width = canvas.parentElement?.clientWidth || 640);
-    let height = (canvas.height = canvas.parentElement?.clientHeight || 480);
-
-    const handleResize = () => {
+    let animId: number;
+    let w = (canvas.width = canvas.parentElement?.clientWidth || 600);
+    let h = (canvas.height = canvas.parentElement?.clientHeight || 450);
+    const onResize = () => {
       if (!canvas) return;
-      width = canvas.width = canvas.parentElement?.clientWidth || 640;
-      height = canvas.height = canvas.parentElement?.clientHeight || 480;
+      w = canvas.width = canvas.parentElement?.clientWidth || 600;
+      h = canvas.height = canvas.parentElement?.clientHeight || 450;
     };
-    window.addEventListener('resize', handleResize);
-
-    // Particle nodes
-    const particleCount = 45;
-    const particles: { x: number; y: number; z: number; size: number; speed: number; angle: number }[] = [];
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: (Math.random() - 0.5) * 400,
-        y: (Math.random() - 0.5) * 200,
-        z: Math.random() * 300,
-        size: Math.random() * 2 + 1,
-        speed: Math.random() * 0.015 + 0.005,
-        angle: Math.random() * Math.PI * 2,
-      });
-    }
-
-    let time = 0;
-
+    window.addEventListener('resize', onResize);
+    const particles = Array.from({ length: 40 }, () => ({
+      x: (Math.random() - 0.5) * 350,
+      y: (Math.random() - 0.5) * 180,
+      z: Math.random() * 250,
+      size: Math.random() * 2 + 0.8,
+      speed: Math.random() * 0.012 + 0.005,
+      angle: Math.random() * Math.PI * 2,
+    }));
+    let t = 0;
     const render = () => {
-      time += 0.02;
-      ctx.clearRect(0, 0, width, height);
-
-      const centerX = width * 0.55;
-      const centerY = height * 0.52;
-
-      // 1. Ambient Warm Golden Glow
-      const glowGrad = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, 240);
-      glowGrad.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
-      glowGrad.addColorStop(0.4, 'rgba(217, 119, 6, 0.12)');
-      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = glowGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // 2. Concentric Orbit Rings
+      t += 0.02;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.52;
+      const cy = h * 0.52;
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 220);
+      glow.addColorStop(0, 'rgba(229, 154, 36, 0.3)');
+      glow.addColorStop(0.5, 'rgba(180, 83, 9, 0.12)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
       ctx.save();
-      ctx.translate(centerX, centerY);
-
+      ctx.translate(cx, cy);
       for (let r = 0; r < 3; r++) {
-        const radius = 130 + r * 50;
+        const rad = 120 + r * 45;
         ctx.beginPath();
-        ctx.ellipse(0, 60, radius, radius * 0.42, -0.15, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(217, 119, 6, ${0.18 - r * 0.04})`;
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([8, 12]);
+        ctx.ellipse(0, 55, rad, rad * 0.4, -0.15, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(229, 154, 36, ${0.18 - r * 0.04})`;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([6, 10]);
         ctx.stroke();
-
-        // Pulsing orbit node on ring
-        const nodeAngle = time * (0.8 - r * 0.2) + r * 2;
-        const nx = Math.cos(nodeAngle) * radius;
-        const ny = 60 + Math.sin(nodeAngle) * (radius * 0.42);
+        const na = t * (0.8 - r * 0.2) + r * 2;
+        const nx = Math.cos(na) * rad;
+        const ny = 55 + Math.sin(na) * (rad * 0.4);
         ctx.beginPath();
-        ctx.arc(nx, ny, 3.5, 0, Math.PI * 2);
+        ctx.arc(nx, ny, 3, 0, Math.PI * 2);
         ctx.fillStyle = '#fbbf24';
-        ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#e59a24';
+        ctx.shadowBlur = 8;
         ctx.fill();
         ctx.shadowBlur = 0;
       }
       ctx.setLineDash([]);
-
-      // 3. 3D Isometric Base Grid Platform
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.25)';
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.2)';
       ctx.lineWidth = 1;
-      const gridCols = 8;
-      const gridRows = 6;
-      for (let i = -gridCols / 2; i <= gridCols / 2; i++) {
+      for (let i = -4; i <= 4; i++) {
         ctx.beginPath();
-        ctx.moveTo(i * 36, 120 + i * 8);
-        ctx.lineTo(i * 44 + 60, 30 + i * 4);
+        ctx.moveTo(i * 32, 110 + i * 6);
+        ctx.lineTo(i * 38 + 50, 25 + i * 3);
         ctx.stroke();
       }
-      for (let j = 0; j <= gridRows; j++) {
+      for (let j = 0; j <= 5; j++) {
         ctx.beginPath();
-        ctx.moveTo(-160 + j * 15, 70 + j * 12);
-        ctx.lineTo(160 + j * 12, 70 + j * 12);
+        ctx.moveTo(-140 + j * 12, 65 + j * 10);
+        ctx.lineTo(140 + j * 10, 65 + j * 10);
         ctx.stroke();
       }
-
-      // 4. Floating Holographic Laptop & Screen Panels
-      // Base Keyboard Slab
-      ctx.fillStyle = 'rgba(24, 25, 31, 0.85)';
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+      // Laptop Base
+      ctx.fillStyle = 'rgba(20, 21, 26, 0.9)';
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.7)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-110, 80);
-      ctx.lineTo(70, 70);
-      ctx.lineTo(130, 115);
-      ctx.lineTo(-50, 125);
+      ctx.moveTo(-100, 75);
+      ctx.lineTo(65, 65);
+      ctx.lineTo(120, 105);
+      ctx.lineTo(-45, 115);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Keyboard Trackpad
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
-      ctx.strokeRect(-10, 100, 45, 16);
-
-      // Angled Display Screen (Floating Upwards)
-      const screenFloatY = Math.sin(time) * 4;
-      ctx.fillStyle = 'rgba(18, 19, 24, 0.9)';
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+      // Trackpad
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.35)';
+      ctx.strokeRect(-8, 92, 40, 14);
+      // Display Screen
+      const sf = Math.sin(t) * 3.5;
+      ctx.fillStyle = 'rgba(16, 17, 22, 0.92)';
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.85)';
       ctx.beginPath();
-      ctx.moveTo(-95, 70 + screenFloatY);
-      ctx.lineTo(85, 60 + screenFloatY);
-      ctx.lineTo(65, -60 + screenFloatY);
-      ctx.lineTo(-115, -50 + screenFloatY);
+      ctx.moveTo(-85, 65 + sf);
+      ctx.lineTo(75, 55 + sf);
+      ctx.lineTo(58, -55 + sf);
+      ctx.lineTo(-102, -45 + sf);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Screen Header bar
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-      ctx.beginPath();
-      ctx.moveTo(-112, -35 + screenFloatY);
-      ctx.lineTo(68, -45 + screenFloatY);
-      ctx.stroke();
-
-      // Screen Data Lines & Visual Charts
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
-      ctx.lineWidth = 1.5;
-      for (let line = 0; line < 4; line++) {
-        const ly = -20 + line * 18 + screenFloatY;
+      // Charts inside screen
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.5)';
+      for (let l = 0; l < 4; l++) {
+        const ly = -18 + l * 16 + sf;
         ctx.beginPath();
-        ctx.moveTo(-100, ly);
-        ctx.lineTo(-20, ly - 5);
+        ctx.moveTo(-90, ly);
+        ctx.lineTo(-18, ly - 4);
         ctx.stroke();
       }
-
-      // 5. Floating 3D Bar Chart Visual (Holographic Projection)
-      const barBaseX = 5;
-      const barBaseY = 40 + screenFloatY;
-      const barHeights = [28, 48, 62, 38, 75];
-      barHeights.forEach((bh, idx) => {
-        const bx = barBaseX + idx * 14;
-        const animatedHeight = bh + Math.sin(time * 2 + idx) * 5;
-        // Bar Front
-        ctx.fillStyle = idx === 4 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(217, 119, 6, 0.6)';
-        ctx.fillRect(bx, barBaseY - animatedHeight, 9, animatedHeight);
-        // Bar Glow Top
+      // 3D Floating Bar Chart
+      const bbx = 8;
+      const bby = 38 + sf;
+      const bhs = [26, 44, 58, 35, 70];
+      bhs.forEach((bh, idx) => {
+        const bx = bbx + idx * 12;
+        const ah = bh + Math.sin(t * 2 + idx) * 4;
+        ctx.fillStyle = idx === 4 ? 'rgba(245, 158, 11, 0.9)' : 'rgba(217, 119, 6, 0.65)';
+        ctx.fillRect(bx, bby - ah, 8, ah);
         ctx.fillStyle = '#fef08a';
-        ctx.fillRect(bx, barBaseY - animatedHeight - 2, 9, 2);
+        ctx.fillRect(bx, bby - ah - 2, 8, 2);
       });
-
-      // 6. Floating Holographic Pie/Donut Chart Window (Top Left)
-      const pieX = -130;
-      const pieY = -30 + Math.sin(time + 1) * 6;
-      ctx.fillStyle = 'rgba(20, 21, 26, 0.9)';
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
-      ctx.strokeRect(pieX - 45, pieY - 40, 75, 65);
-      ctx.fillRect(pieX - 45, pieY - 40, 75, 65);
-
-      // Donut slice
+      // Floating Donut Window (Top Left)
+      const px = -118;
+      const py = -28 + Math.sin(t + 1) * 5;
+      ctx.fillStyle = 'rgba(18, 19, 24, 0.92)';
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.5)';
+      ctx.strokeRect(px - 38, py - 35, 68, 58);
+      ctx.fillRect(px - 38, py - 35, 68, 58);
       ctx.beginPath();
-      ctx.arc(pieX - 8, pieY - 6, 18, 0, Math.PI * 1.4);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 4;
+      ctx.arc(px - 6, py - 5, 15, 0, Math.PI * 1.35);
+      ctx.strokeStyle = '#e59a24';
+      ctx.lineWidth = 3.5;
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(pieX - 8, pieY - 6, 18, Math.PI * 1.4, Math.PI * 2);
+      ctx.arc(px - 6, py - 5, 15, Math.PI * 1.35, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.lineWidth = 4;
       ctx.stroke();
-      ctx.lineWidth = 1.5;
-
-      // 7. Floating Analytical Card (Top Right)
-      const cardX = 110;
-      const cardY = -40 + Math.sin(time * 1.2) * 6;
-      ctx.fillStyle = 'rgba(20, 21, 26, 0.9)';
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
-      ctx.strokeRect(cardX - 40, cardY - 40, 85, 75);
-      ctx.fillRect(cardX - 40, cardY - 40, 85, 75);
-
-      // Mini sparkline in card
+      ctx.lineWidth = 1.2;
+      // Floating Line Window (Top Right)
+      const kx = 98;
+      const ky = -36 + Math.sin(t * 1.2) * 5;
+      ctx.fillStyle = 'rgba(18, 19, 24, 0.92)';
+      ctx.strokeStyle = 'rgba(229, 154, 36, 0.6)';
+      ctx.strokeRect(kx - 35, ky - 35, 75, 65);
+      ctx.fillRect(kx - 35, ky - 35, 75, 65);
       ctx.beginPath();
-      ctx.moveTo(cardX - 30, cardY + 15);
-      ctx.lineTo(cardX - 15, cardY - 5);
-      ctx.lineTo(cardX, cardY + 5);
-      ctx.lineTo(cardX + 15, cardY - 20);
-      ctx.lineTo(cardX + 30, cardY - 15);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 2;
+      ctx.moveTo(kx - 25, ky + 12);
+      ctx.lineTo(kx - 12, ky - 4);
+      ctx.lineTo(kx, ky + 4);
+      ctx.lineTo(kx + 12, ky - 18);
+      ctx.lineTo(kx + 25, ky - 12);
+      ctx.strokeStyle = '#e59a24';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
-
-      // 8. Dynamic Floating Golden Particles
+      // Particles
       particles.forEach((p) => {
         p.angle += p.speed;
-        const px = Math.cos(p.angle) * (140 + p.z * 0.4);
-        const py = Math.sin(p.angle) * 50 + (p.y + Math.sin(time + p.angle) * 15);
-
+        const px = Math.cos(p.angle) * (130 + p.z * 0.35);
+        const py = Math.sin(p.angle) * 45 + (p.y + Math.sin(t + p.angle) * 12);
         ctx.beginPath();
         ctx.arc(px, py, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.75)';
-        ctx.shadowColor = '#d97706';
-        ctx.shadowBlur = 6;
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.8)';
+        ctx.shadowColor = '#e59a24';
+        ctx.shadowBlur = 5;
         ctx.fill();
         ctx.shadowBlur = 0;
       });
-
       ctx.restore();
-      animationFrameId = requestAnimationFrame(render);
+      animId = requestAnimationFrame(render);
     };
-
     render();
-
     return () => {
-      window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(animId);
     };
   }, []);
 
   return (
-    <div className="relative w-full h-[460px] md:h-[540px] flex items-center justify-center overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full block cursor-crosshair"
-      />
-      {/* Visual edge fade */}
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#070709] via-transparent to-transparent opacity-60" />
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#070709] via-transparent to-[#070709] opacity-40" />
+    <div className="relative w-full h-[400px] md:h-[480px] flex items-center justify-center overflow-hidden">
+      <canvas ref={canvasRef} className="w-full h-full block" />
+      <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#08080a] via-transparent to-transparent opacity-50" />
     </div>
   );
 };
