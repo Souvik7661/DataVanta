@@ -1,28 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import type { ScreenView, WorkflowStepItem } from '../../types';
 import confetti from 'canvas-confetti';
-import { PlayCircle, Terminal, XCircle } from 'lucide-react';
+import { PlayCircle, Terminal, XCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
 interface ExecutionProgressScreenProps {
   onNavigate: (screen: ScreenView) => void;
   steps: WorkflowStepItem[];
+  filename?: string | null;
   onExecutionCompleted?: () => void;
 }
 
 export const ExecutionProgressScreen: React.FC<ExecutionProgressScreenProps> = ({
   onNavigate,
   steps,
+  filename = 'Active Dataset',
   onExecutionCompleted,
 }) => {
-  const [progress, setProgress] = useState(60);
-  const [activeStepIndex, setActiveStepIndex] = useState(1);
+  const [progress, setProgress] = useState(15);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [isCancelled, setIsCancelled] = useState(false);
   const [logs, setLogs] = useState<string[]>([
-    '[10:32:01] Starting data cleaning...',
-    '[10:32:04] Found 37,419 rows',
-    '[10:32:10] Checking for duplicates...',
-    '[10:32:11] Found 210 duplicate rows',
-    '[10:32:41] Removing duplicates...',
+    `[${new Date().toLocaleTimeString()}] Initializing isolated execution worker...`,
+    `[${new Date().toLocaleTimeString()}] Binding SHA-256 specification digest...`,
+    `[${new Date().toLocaleTimeString()}] Ingesting target dataset: ${filename || 'Active Dataset'}`,
   ]);
 
   useEffect(() => {
@@ -38,101 +38,138 @@ export const ExecutionProgressScreen: React.FC<ExecutionProgressScreenProps> = (
             colors: ['#e59a24', '#f59e0b', '#fbbf24', '#ffffff'],
           });
           onExecutionCompleted?.();
-          setTimeout(() => onNavigate('results'), 1000);
+          setTimeout(() => onNavigate('results'), 1200);
           return 100;
         }
-        const next = prev + 5;
-        if (next >= 75 && activeStepIndex < 2) {
-          setActiveStepIndex(2);
-          setLogs((l) => [...l, '[10:33:05] Standardizing dates to ISO-8601...', '[10:33:12] Normalizing customer names...']);
-        } else if (next >= 88 && activeStepIndex < 3) {
-          setActiveStepIndex(3);
-          setLogs((l) => [...l, '[10:33:30] Aggregating regional sales metrics...', '[10:33:35] Total revenue computed: $2.1M']);
-        } else if (next >= 98 && activeStepIndex < 4) {
-          setActiveStepIndex(4);
-          setLogs((l) => [...l, '[10:33:55] Generated Cleaned_Sales_Data.xlsx and Regional_Summary.xlsx', '[10:34:00] Workflow completed with 100% rule validation!']);
+        const next = Math.min(prev + 12, 100);
+        const stepIdx = Math.min(Math.floor((next / 100) * steps.length), Math.max(steps.length - 1, 0));
+        setActiveStepIndex(stepIdx);
+        const currentStep = steps[stepIdx];
+        if (currentStep && Math.random() > 0.3) {
+          setLogs((l) => [
+            ...l,
+            `[${new Date().toLocaleTimeString()}] Step ${stepIdx + 1}: Executing ${currentStep.title} (${currentStep.operation})...`,
+          ]);
+        }
+        if (next >= 95) {
+          setLogs((l) => [
+            ...l,
+            `[${new Date().toLocaleTimeString()}] Neutralizing formula injection characters (=, +, -, @)...`,
+            `[${new Date().toLocaleTimeString()}] Verified deterministic deliverable artifacts ready.`,
+          ]);
         }
         return next;
       });
-    }, 700);
+    }, 600);
     return () => clearInterval(timer);
-  }, [isCancelled, activeStepIndex, onNavigate, onExecutionCompleted]);
+  }, [isCancelled, steps, filename, onNavigate, onExecutionCompleted]);
 
   return (
     <div className="space-y-4 text-left">
-      <div className="glass-panel p-4 rounded-xl border border-white/5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h1 className="text-xl font-bold text-white tracking-tight">Execution Progress</h1>
+        <p className="text-xs text-zinc-400 mt-0.5">Real-time telemetry and audit stream from deterministic worker.</p>
+      </div>
+      <div className="glass-panel p-4 rounded-xl border border-white/5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <PlayCircle className="w-4 h-4 animate-spin" />
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+              <PlayCircle className="w-4 h-4 animate-pulse" />
             </div>
             <div>
-              <h1 className="text-sm font-bold text-white tracking-tight">Sales Data Cleaning & Analysis</h1>
-              <p className="text-[11px] text-zinc-400">Started 6 minutes ago • Estimated time: 2-3 minutes</p>
+              <h2 className="text-sm font-bold text-white">Automated Data Pipeline Runner</h2>
+              <p className="text-[10px] text-zinc-400">Processing: {filename || 'Active Dataset'}</p>
             </div>
           </div>
-          <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-[11px] font-semibold text-cyan-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping inline-block" /> Running
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>{progress < 100 ? 'Running...' : 'Finalizing...'}</span>
+            </span>
+          </div>
         </div>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px]"><span className="text-zinc-400">Progress</span><span className="font-bold text-amber-400 font-mono">{progress}%</span></div>
-          <div className="w-full h-2.5 bg-[#14151a] rounded-full overflow-hidden border border-white/5">
-            <div className="h-full bg-gradient-to-r from-amber-600 to-amber-400 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs font-semibold">
+            <span className="text-zinc-300">Overall Progress</span>
+            <span className="text-amber-400">{progress}%</span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-amber-600 via-amber-500 to-amber-300 transition-all duration-300 rounded-full"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-6 glass-panel p-4 rounded-xl border border-white/5 space-y-2.5">
-          <h2 className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider mb-1">Execution Steps</h2>
-          <div className="space-y-2 relative pl-4 border-l border-white/10 ml-2">
+        <div className="lg:col-span-6 glass-panel p-4 rounded-xl border border-white/5 space-y-3">
+          <h3 className="text-xs font-bold text-white uppercase tracking-wider">Step Execution Status</h3>
+          <div className="space-y-2">
             {steps.map((step, idx) => {
-              const isCompleted = idx < activeStepIndex;
-              const isCurrent = idx === activeStepIndex;
+              const isCompleted = idx < activeStepIndex || progress >= 100;
+              const isCurrent = idx === activeStepIndex && progress < 100;
               return (
-                <div key={step.id} className="flex items-center justify-between p-2 rounded-lg bg-white/[0.02] border border-white/5 relative">
-                  <div className={`absolute -left-[21px] top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                    isCompleted ? 'bg-emerald-500 text-black' : isCurrent ? 'bg-cyan-400 text-black animate-pulse' : 'bg-zinc-700 text-zinc-400'
-                  }`}>
-                    {isCompleted ? '✓' : step.stepNumber}
+                <div
+                  key={step.id}
+                  className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
+                    isCurrent
+                      ? 'bg-amber-500/10 border-amber-500/30'
+                      : isCompleted
+                      ? 'bg-white/[0.02] border-emerald-500/20'
+                      : 'bg-white/[0.01] border-white/5 opacity-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                        isCompleted
+                          ? 'bg-emerald-500 text-black'
+                          : isCurrent
+                          ? 'bg-amber-500 text-black animate-pulse'
+                          : 'bg-white/10 text-zinc-400'
+                      }`}
+                    >
+                      {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.stepNumber}
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">{step.title}</div>
+                      <div className="text-[10px] text-zinc-400">{step.operation}</div>
+                    </div>
                   </div>
-                  <div className="text-left">
-                    <h3 className={`text-xs font-semibold ${isCurrent ? 'text-cyan-300' : 'text-zinc-200'}`}>{step.title}</h3>
-                  </div>
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                    isCompleted ? 'text-emerald-400 bg-emerald-500/10' : isCurrent ? 'text-cyan-400 bg-cyan-500/15 animate-pulse' : 'text-zinc-500'
-                  }`}>
-                    {isCompleted ? (idx === 0 ? 'Completed (1m 12s)' : 'Completed') : isCurrent ? 'Running... (11m 30s)' : 'Pending'}
+                  <span className="text-[10px] font-medium text-zinc-400">
+                    {isCompleted ? 'Completed' : isCurrent ? 'In progress' : 'Pending'}
                   </span>
                 </div>
               );
             })}
           </div>
-          <div className="pt-2 flex justify-end">
-            <button
-              onClick={() => { setIsCancelled(true); alert('Run cancelled.'); }}
-              className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20"
-            >
-              <XCircle className="w-3.5 h-3.5" /> Cancel Run
-            </button>
-          </div>
         </div>
-        <div className="lg:col-span-6 glass-panel p-4 rounded-xl border border-white/5 space-y-2">
-          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
-            <h2 className="text-[11px] font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-amber-400" /> Live Logs
-            </h2>
-            <span className="text-[10px] text-zinc-500">Live output</span>
+        <div className="lg:col-span-6 glass-panel p-4 rounded-xl border border-white/5 space-y-2 flex flex-col h-[320px]">
+          <div className="flex items-center justify-between border-b border-white/5 pb-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-200">
+              <Terminal className="w-3.5 h-3.5 text-amber-400" />
+              <span>Live Telemetry Log</span>
+            </div>
+            <span className="text-[10px] text-zinc-500 font-mono">STDOUT/STREAM</span>
           </div>
-          <div className="bg-[#0b0c0f] border border-white/10 rounded-lg p-3 font-mono text-[11px] text-zinc-300 h-52 overflow-y-auto space-y-1 scanline-effect shadow-inner">
-            {logs.map((log, i) => (
-              <div key={i} className="leading-snug">
-                <span className={log.includes('duplicate') ? 'text-amber-300' : log.includes('completed') ? 'text-emerald-400 font-bold' : 'text-zinc-300'}>
-                  {log}
-                </span>
+          <div className="flex-1 overflow-y-auto bg-black/40 rounded-lg p-2.5 font-mono text-[10px] text-zinc-300 space-y-1">
+            {logs.map((log, idx) => (
+              <div key={idx} className="leading-relaxed hover:text-white">
+                {log}
               </div>
             ))}
-            <div className="text-amber-400 cursor-blink">_</div>
+          </div>
+          <div className="pt-2 flex justify-end">
+            <button
+              onClick={() => {
+                setIsCancelled(true);
+                onNavigate('dashboard');
+              }}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 text-xs font-medium"
+            >
+              <XCircle className="w-3.5 h-3.5" />
+              <span>Cancel Run</span>
+            </button>
           </div>
         </div>
       </div>
