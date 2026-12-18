@@ -13,7 +13,7 @@ FROM nginx:alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY <<EOF /etc/nginx/conf.d/default.conf
 server {
-    listen 3000;
+    listen 4000;
     server_name localhost;
 
     location / {
@@ -30,6 +30,6 @@ server {
 }
 EOF
 
-EXPOSE 3000
+EXPOSE 4000
 
 CMD ["nginx", "-g", "daemon off;"]

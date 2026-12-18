@@ -1,40 +1,56 @@
 import React from 'react';
-import { Search, Bell, ChevronDown } from 'lucide-react';
+import { Search, ChevronDown, CheckCircle2, Bell } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ThemeToggleButton } from './ThemeToggleButton';
+import { UserAvatarBadge } from './ui/UserAvatarBadge';
+
 interface HeaderBarProps {
   onSearch?: (query: string) => void;
   backendOnline?: boolean;
+  employeeId?: string | null;
+  employeeName?: string | null;
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = ({ onSearch, backendOnline = false }) => {
+export const HeaderBar: React.FC<HeaderBarProps> = ({
+  onSearch,
+  backendOnline = false,
+  employeeId = null,
+  employeeName = null,
+}) => {
   return (
-    <header className="h-12 border-b border-white/5 bg-[#0a0a0d]/90 backdrop-blur-md px-5 flex items-center justify-between shrink-0 select-none">
-      <div className="relative w-80 max-w-sm">
-        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+    <header className="h-14 border-b border-slate-800/80 bg-[#090B12]/90 backdrop-blur-md px-6 flex items-center justify-between shrink-0 select-none z-10">
+      <div className="relative w-72 max-w-sm">
+        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
         <input
           type="text"
-          placeholder="Search datasets, workflows or anything..."
+          placeholder="Search datasets, workflows, metrics..."
           onChange={(e) => onSearch?.(e.target.value)}
-          className="w-full bg-[#131418] border border-white/10 rounded-xl pl-8 pr-3 py-1 text-[11px] text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/50 transition-colors"
+          className="w-full bg-[#131624] border border-slate-800 rounded-full pl-9 pr-4 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-red-500/70 focus:bg-[#161A2B] transition-all shadow-inner"
         />
       </div>
+
       <div className="flex items-center gap-3">
-        <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-400 font-medium">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+        <ThemeToggleButton />
+
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-xs font-semibold text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
           <span>{backendOnline ? 'Engine Online' : 'Engine Ready'}</span>
         </div>
-        <button className="relative p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors">
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500" />
-        </button>
-        <div className="flex items-center gap-1.5 pl-2 border-l border-white/10 cursor-pointer group">
-          <div className="w-5 h-5 rounded-full bg-[#851d1d] text-white flex items-center justify-center text-[10px] font-bold">
-            A
-          </div>
-          <span className="text-xs font-medium text-zinc-200 group-hover:text-white hidden sm:inline">
-            Acme Corp
-          </span>
-          <ChevronDown className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300" />
-        </div>
+
+        <motion.button
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.94 }}
+          title="Notifications"
+          className="w-8 h-8 rounded-full bg-[#131624] hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors relative cursor-pointer"
+        >
+          <Bell className="w-3.5 h-3.5" />
+          <span className="w-2 h-2 rounded-full bg-red-500 absolute top-1.5 right-1.5 ring-2 ring-[#090B12] shadow-[0_0_6px_#EF4444]" />
+        </motion.button>
+
+        <motion.div whileHover={{ scale: 1.02 }} className="flex items-center gap-1.5 pl-2 cursor-pointer">
+          <UserAvatarBadge employeeId={employeeId} employeeName={employeeName} />
+          <ChevronDown className="w-3 h-3 text-slate-400" />
+        </motion.div>
       </div>
     </header>
   );

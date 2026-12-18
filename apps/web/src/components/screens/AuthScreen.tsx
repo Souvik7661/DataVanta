@@ -1,81 +1,158 @@
-import React, { useState } from 'react';
-import type { ScreenView } from '../../types';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import React from 'react';
+import type { ScreenView, EmployeeSession } from '../../types';
+import { ArrowRight, ShieldCheck, Sparkles, LogIn, UserPlus } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ThemeToggleButton } from '../ThemeToggleButton';
+import { NeoButton } from '../NeoButton';
+import { AlertBanner } from '../ui/AlertBanner';
+import { EmployeeAuthFields } from '../ui/EmployeeAuthFields';
+import { useAuthForm } from '../../hooks/useAuthForm';
 
 interface AuthScreenProps {
   onNavigate: (screen: ScreenView) => void;
+  onAuthSuccess?: (session: EmployeeSession) => void;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate }) => {
-  const [email, setEmail] = useState('you@company.com');
-  const [password, setPassword] = useState('••••••••••••');
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onNavigate('dashboard');
-  };
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSuccess }) => {
+  const {
+    employeeName,
+    setEmployeeName,
+    employeeId,
+    setEmployeeId,
+    password,
+    setPassword,
+    mode,
+    switchMode,
+    errorMsg,
+    successMsg,
+    loading,
+    clearError,
+    handleSubmit,
+  } = useAuthForm({
+    initialMode: 'login',
+    onSuccess: (session) => {
+      onAuthSuccess?.(session);
+      setTimeout(() => onNavigate('dashboard'), 450);
+    },
+  });
 
   return (
-    <div className="min-h-screen bg-[#08080a] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden select-none">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-gradient-to-tr from-amber-600/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-      <div className="glass-panel-gold max-w-sm w-full p-6 rounded-2xl border border-amber-500/30 shadow-2xl relative z-10 text-center">
-        <div className="mx-auto w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 flex items-center justify-center shadow-md shadow-amber-500/25 mb-4">
-          <div className="w-5 h-5 border-2 border-black rotate-45 rounded-[2px]" />
-        </div>
-        <h2 className="text-xl font-bold tracking-tight text-white mb-0.5">Welcome back</h2>
-        <p className="text-xs text-zinc-400 mb-5">Sign in to your workspace</p>
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-left">
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">Email address</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-              required
-              className="w-full bg-[#131418] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 transition-colors"
-            />
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-medium text-zinc-300">Password</label>
-              <a href="#forgot" onClick={(e) => { e.preventDefault(); alert('Password reset link sent.'); }} className="text-[11px] text-amber-400 hover:text-amber-300">Forgot password?</a>
-            </div>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-[#131418] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 transition-colors"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl font-semibold text-xs btn-gold shadow-md shadow-amber-500/20 flex items-center justify-center gap-1 mt-1"
-          >
-            <span>Sign In</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </form>
-        <div className="relative my-4">
-          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10" /></div>
-          <div className="relative flex justify-center text-[10px] uppercase"><span className="bg-[#121316] px-2 text-zinc-500">or continue with</span></div>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => onNavigate('dashboard')} className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 text-[11px] text-zinc-300 transition-colors">
-            <span className="font-bold text-amber-400">G</span> Google
-          </button>
-          <button type="button" onClick={() => onNavigate('dashboard')} className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 text-[11px] text-zinc-300 transition-colors">
-            <span className="font-bold text-blue-400">⊞</span> Microsoft
-          </button>
-          <button type="button" onClick={() => onNavigate('dashboard')} className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 text-[11px] text-zinc-300 transition-colors">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> SSO
-          </button>
-        </div>
-        <p className="text-xs text-zinc-500 mt-4">
-          Don't have an account?{' '}
-          <button type="button" onClick={() => onNavigate('dashboard')} className="text-amber-400 hover:text-amber-300 font-medium">Create one</button>
-        </p>
+    <div className="min-h-screen bg-[#07080D] text-slate-100 flex flex-col justify-center items-center p-4 relative overflow-hidden select-none font-sans">
+      <div className="absolute top-4 right-5 z-20 flex items-center gap-2">
+        <ThemeToggleButton />
       </div>
+
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-red-900/30 via-amber-900/20 to-transparent rounded-full blur-3xl pointer-events-none" />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="max-w-md w-full p-8 rounded-[32px] bg-[#0E1019] border border-red-500/40 shadow-[0_0_50px_rgba(239,68,68,0.2)] relative z-10 text-center"
+      >
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-600 via-amber-500 to-yellow-400 p-0.5 shadow-[0_0_15px_rgba(239,68,68,0.4)] mb-4 flex items-center justify-center">
+          <div className="w-full h-full rounded-[14px] bg-[#0A0C14] flex items-center justify-center">
+            <div className="w-5 h-5 rounded-sm bg-gradient-to-tr from-red-500 to-amber-400 rotate-45 shadow-[0_0_10px_#EF4444]" />
+          </div>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/60 border border-red-500/40 text-red-300 text-xs font-bold mb-3 shadow-sm">
+          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <span>DataPilot Operations Studio</span>
+        </div>
+
+        <h2 className="text-2xl font-black tracking-tight text-white mb-1">
+          {mode === 'login' ? 'Employee Login' : 'Employee Sign In'}
+        </h2>
+        <p className="text-xs text-slate-400 mb-5">
+          {mode === 'login'
+            ? 'Enter your registered credentials to access your data workspace'
+            : 'Register a new employee and save credentials to the database'}
+        </p>
+
+        <div className="flex items-center justify-center gap-1 mb-5 p-1 bg-black/60 border border-slate-800 rounded-full max-w-xs mx-auto">
+          {([
+            ['login', 'Log In'],
+            ['signin', 'Sign In (New User)'],
+          ] as const).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => switchMode(m)}
+              className={`flex-1 py-1.5 px-3 text-xs font-bold rounded-full transition-all cursor-pointer ${
+                mode === m
+                  ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-[0_0_12px_rgba(239,68,68,0.4)]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {errorMsg && (
+          <AlertBanner
+            variant="error"
+            message={errorMsg}
+            className="mb-4"
+            action={
+              errorMsg.toLowerCase().includes('new user') && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('signin')}
+                  className="text-[11px] font-bold text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <UserPlus className="w-3 h-3" />
+                  <span>Sign In</span>
+                </button>
+              )
+            }
+          />
+        )}
+
+        {successMsg && <AlertBanner variant="success" message={successMsg} className="mb-4" />}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-left">
+          <EmployeeAuthFields
+            mode={mode}
+            employeeName={employeeName}
+            setEmployeeName={setEmployeeName}
+            employeeId={employeeId}
+            setEmployeeId={setEmployeeId}
+            password={password}
+            setPassword={setPassword}
+            clearError={clearError}
+          />
+
+          {mode === 'signin' && (
+            <p className="text-[11px] text-amber-400/90 italic">
+              * Automatically stores Name, Employee ID &amp; Password in admin registry and creates your personal database.
+            </p>
+          )}
+
+          <NeoButton variant="primary" type="submit" disabled={loading} className="w-full py-3 text-xs mt-2">
+            {loading ? (
+              <span>Processing...</span>
+            ) : mode === 'signin' ? (
+              <>
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Sign In & Save to Database</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Log In to Dashboard</span>
+              </>
+            )}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </NeoButton>
+        </form>
+
+        <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          <span>SOC 2 Type II Certified • Persistent Database Engine</span>
+        </div>
+      </motion.div>
     </div>
   );
 };

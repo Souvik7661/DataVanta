@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { ScreenView, ColumnInsight } from '../../types';
+import { motion } from 'framer-motion';
 import {
   FileSpreadsheet,
   RefreshCw,
@@ -9,9 +10,14 @@ import {
   HardDrive,
   BadgeCheck,
   ArrowRight,
-  UploadCloud,
   CheckCircle2,
+  Sparkles,
+  AlertTriangle,
 } from 'lucide-react';
+import { NeoButton } from '../NeoButton';
+import { EmptyStateCard } from '../ui/EmptyStateCard';
+import { KpiStatCard } from '../ui/KpiStatCard';
+import { DataTable } from '../ui/DataTable';
 
 interface DatasetProfileScreenProps {
   onNavigate: (screen: ScreenView) => void;
@@ -19,6 +25,9 @@ interface DatasetProfileScreenProps {
   rows?: number;
   cols?: number;
   fileSize?: string;
+  qualityScore?: number;
+  duplicateCount?: number;
+  anomalies?: string[];
   columnInsights?: ColumnInsight[];
   rawRows?: Record<string, any>[];
 }
@@ -29,6 +38,9 @@ export const DatasetProfileScreen: React.FC<DatasetProfileScreenProps> = ({
   rows = 0,
   cols = 0,
   fileSize = '0 KB',
+  qualityScore,
+  duplicateCount = 0,
+  anomalies = [],
   columnInsights = [],
   rawRows = [],
 }) => {
@@ -36,260 +48,233 @@ export const DatasetProfileScreen: React.FC<DatasetProfileScreenProps> = ({
   const [isReanalyzing, setIsReanalyzing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  if (!filename) {
+  const displayInsights = columnInsights;
+  const filteredColumns = displayInsights.filter((c) =>
+    c.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const computedQuality = qualityScore !== undefined
+    ? qualityScore.toFixed(1)
+    : displayInsights.length > 0
+      ? (displayInsights.reduce((acc, c) => acc + (c.quality || 100), 0) / displayInsights.length).toFixed(1)
+      : '100.0';
+
+  const handleReanalyze = () => {
+    setIsReanalyzing(true);
+    setTimeout(() => setIsReanalyzing(false), 500);
+  };
+
+  if (!filename || displayInsights.length === 0) {
     return (
-      <div className="glass-panel p-12 rounded-2xl border border-white/5 text-center flex flex-col items-center justify-center space-y-4 max-w-xl mx-auto my-12">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
-          <FileSpreadsheet className="w-8 h-8" />
-        </div>
-        <div>
-          <h2 className="text-lg font-bold text-white">No Dataset Loaded Yet</h2>
-          <p className="text-xs text-zinc-400 mt-1 max-w-sm">
-            Upload an Excel (.xlsx, .xls) or CSV file to view real-time schema statistics, data quality scores, and column distributions.
-          </p>
-        </div>
-        <button
-          onClick={() => onNavigate('upload')}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold btn-gold shadow-md shadow-amber-500/20"
-        >
-          <UploadCloud className="w-4 h-4" />
-          <span>Upload Dataset Now</span>
-        </button>
-      </div>
+      <EmptyStateCard
+        icon={FileSpreadsheet}
+        title="No Dataset Ingested Yet"
+        description="Upload an Excel (.xlsx, .xls) or CSV file to view real-time schema statistics, data quality scores, and anomaly distributions."
+        actionLabel="Upload Dataset Now"
+        onAction={() => onNavigate('upload')}
+      />
     );
   }
 
-  const filteredColumns = columnInsights.filter((c) =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-  const avgQuality = columnInsights.length > 0
-    ? Math.round(columnInsights.reduce((acc, c) => acc + c.quality, 0) / columnInsights.length)
-    : 95;
-
   return (
-    <div className="space-y-4 text-left">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 glass-panel p-4 rounded-xl border border-white/5">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-5 h-5" />
+    <div className="w-full max-w-6xl mx-auto space-y-6 text-left font-sans">
+      {/* Top Header Card */}
+      <div className="bg-[#0E1019] p-6 rounded-[32px] border border-slate-800/80 shadow-[0_0_30px_rgba(0,0,0,0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-red-950/60 text-red-400 border border-red-500/40 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(239,68,68,0.2)]">
+            <FileSpreadsheet className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold text-white tracking-tight">{filename}</h1>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Active</span>
+              <h1 className="text-xl font-black text-white tracking-tight">{filename}</h1>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/40">
+                Ready
+              </span>
             </div>
-            <p className="text-[11px] text-zinc-400">{rows.toLocaleString()} rows • {cols} columns • {fileSize}</p>
+            <p className="text-xs text-slate-400 mt-0.5">Statistical Profiling & Schema Quality Scorecard</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              setIsReanalyzing(true);
-              setTimeout(() => setIsReanalyzing(false), 500);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-300"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isReanalyzing ? 'animate-spin text-amber-400' : ''}`} />
+
+        <div className="flex items-center gap-2.5">
+          <NeoButton variant="secondary" onClick={handleReanalyze} className="px-3.5 py-2 text-xs">
+            <RefreshCw className={`w-3.5 h-3.5 ${isReanalyzing ? 'animate-spin' : ''}`} />
             <span>Re-analyze</span>
-          </button>
-          <button
-            onClick={() => onNavigate('builder')}
-            className="flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold btn-gold shadow-md"
-          >
-            <span>Create Workflow</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          </NeoButton>
+          <NeoButton variant="primary" onClick={() => onNavigate('builder')} className="px-5 py-2 text-xs">
+            <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+            <span>Open AI Workflow Builder</span>
+            <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
+          </NeoButton>
         </div>
       </div>
-      <div className="flex items-center gap-1 border-b border-white/5 pb-2 text-xs font-medium">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'overview' ? 'bg-amber-500/15 text-amber-400 font-semibold' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Overview
-        </button>
-        <button
-          onClick={() => setActiveTab('preview')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'preview' ? 'bg-amber-500/15 text-amber-400 font-semibold' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Data Preview
-        </button>
-        <button
-          onClick={() => setActiveTab('columns')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'columns' ? 'bg-amber-500/15 text-amber-400 font-semibold' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Column Analysis
-        </button>
-        <button
-          onClick={() => setActiveTab('suggestions')}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'suggestions' ? 'bg-amber-500/15 text-amber-400 font-semibold' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Suggestions
-        </button>
+
+      {/* KPI Stats Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiStatCard icon={Rows3} iconColor="red" label="Total Rows" value={rows ? rows.toLocaleString() : '0'} />
+        <KpiStatCard icon={Columns3} iconColor="cyan" label="Columns" value={cols || displayInsights.length} />
+        <KpiStatCard icon={HardDrive} iconColor="amber" label="File Size" value={fileSize} />
+        <KpiStatCard icon={BadgeCheck} iconColor="emerald" label="Quality Score" value={`${computedQuality}%`} />
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="glass-panel p-3 rounded-xl border border-white/5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
-            <Rows3 className="w-4 h-4" />
+
+      {/* Tabs & Content */}
+      <div className="bg-[#0E1019] p-6 rounded-[32px] border border-slate-800/80 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div className="flex items-center gap-1 bg-[#131624] p-1 rounded-full border border-slate-800">
+            {(['overview', 'preview', 'columns', 'suggestions'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all ${
+                  activeTab === tab
+                    ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-[0_0_12px_rgba(239,68,68,0.4)]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
           </div>
-          <div>
-            <div className="text-base font-bold text-white">{rows.toLocaleString()}</div>
-            <div className="text-[10px] text-zinc-400 uppercase tracking-wider">Total Rows</div>
-          </div>
-        </div>
-        <div className="glass-panel p-3 rounded-xl border border-white/5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center shrink-0">
-            <Columns3 className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-base font-bold text-white">{cols}</div>
-            <div className="text-[10px] text-zinc-400 uppercase tracking-wider">Columns</div>
-          </div>
-        </div>
-        <div className="glass-panel p-3 rounded-xl border border-white/5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0">
-            <HardDrive className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-base font-bold text-white">{fileSize}</div>
-            <div className="text-[10px] text-zinc-400 uppercase tracking-wider">File Size</div>
-          </div>
-        </div>
-        <div className="glass-panel p-3 rounded-xl border border-white/5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-            <BadgeCheck className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-base font-bold text-emerald-400">{avgQuality}%</div>
-            <div className="text-[10px] text-zinc-400 uppercase tracking-wider">Data Quality</div>
+
+          <div className="relative w-64 max-w-xs">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search columns..."
+              className="w-full bg-[#131624] border border-slate-700 rounded-full pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500/70 transition-all shadow-inner"
+            />
           </div>
         </div>
-      </div>
-      {activeTab === 'preview' && (
-        <div className="glass-panel rounded-xl border border-white/5 overflow-hidden">
-          <div className="p-3 border-b border-white/5 flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-200">Raw Data Samples (First Rows)</span>
-            <span className="text-[10px] text-zinc-400">{rawRows.length} rows loaded in memory</span>
-          </div>
-          <div className="overflow-x-auto max-h-96">
-            <table className="w-full text-[11px] text-left">
-              <thead className="bg-[#121318] text-zinc-400 uppercase text-[10px] sticky top-0">
-                <tr>
-                  {columnInsights.map((col, idx) => (
-                    <th key={idx} className="py-2.5 px-3 font-semibold border-b border-white/10">{col.name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 text-zinc-300">
-                {rawRows.length > 0 ? (
-                  rawRows.map((r, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-white/[0.02]">
-                      {columnInsights.map((col, cIdx) => (
-                        <td key={cIdx} className="py-2 px-3 whitespace-nowrap">{r[col.name] ?? '-'}</td>
-                      ))}
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={columnInsights.length || 1} className="py-6 text-center text-zinc-500 text-xs">
-                      Sample preview rows available upon direct CSV file drop.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {(activeTab === 'overview' || activeTab === 'columns') && (
-        <div className="glass-panel rounded-xl border border-white/5 overflow-hidden">
-          <div className="p-3 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-bold text-white uppercase tracking-wider">Column Insights</h2>
-              <p className="text-[10px] text-zinc-400">Statistical distribution, null density, and auto-recommendations</p>
-            </div>
-            <div className="relative w-64 max-w-full">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Search columns..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#121317] border border-white/10 rounded-lg pl-8 pr-3 py-1 text-[11px] text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/50"
-              />
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[11px]">
-              <thead className="bg-[#121317] text-zinc-400 uppercase text-[10px]">
-                <tr>
-                  <th className="py-2.5 px-3 font-semibold">Column</th>
-                  <th className="py-2.5 px-3 font-semibold">Data Type</th>
-                  <th className="py-2.5 px-3 font-semibold">Unique Values</th>
-                  <th className="py-2.5 px-3 font-semibold">Missing %</th>
-                  <th className="py-2.5 px-3 font-semibold">Quality</th>
-                  <th className="py-2.5 px-3 font-semibold">Suggestions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 text-zinc-300">
-                {filteredColumns.map((col, idx) => (
-                  <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-2.5 px-3 font-medium text-white">{col.name}</td>
-                    <td className="py-2.5 px-3 text-zinc-400">{col.dataType}</td>
-                    <td className="py-2.5 px-3">{col.uniqueValues.toLocaleString()}</td>
-                    <td className="py-2.5 px-3">
-                      <span className={col.missingPct > 0 ? 'text-amber-400 font-semibold' : 'text-zinc-500'}>
-                        {col.missingPct}%
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {col.quality}%
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-zinc-400 text-[10px]">{col.suggestions}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {activeTab === 'suggestions' && (
-        <div className="glass-panel p-5 rounded-xl border border-white/5 space-y-3">
-          <h2 className="text-xs font-bold text-white uppercase tracking-wider">AI Quality Recommendations</h2>
-          <div className="space-y-2">
-            {columnInsights.filter((c) => c.missingPct > 0 || c.dataType === 'Date').map((c, idx) => (
-              <div key={idx} className="p-3 rounded-lg bg-white/[0.02] border border-white/5 flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <div className="text-xs font-semibold text-zinc-200">{c.name}: {c.suggestions}</div>
-                  <div className="text-[10px] text-zinc-400">Current missing rate: {c.missingPct}% • Inferred type: {c.dataType}</div>
+
+        {/* Tab 1: Overview / Column Quality Cards */}
+        {activeTab === 'overview' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredColumns.map((col, idx) => (
+              <motion.div
+                key={idx}
+                whileHover={{ y: -2 }}
+                className="p-4 rounded-2xl bg-[#131624] border border-slate-800 space-y-2 hover:border-red-500/40 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white truncate max-w-[150px]">{col.name}</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-950/60 text-red-300 border border-red-500/40">
+                    {col.dataType}
+                  </span>
                 </div>
-                <button
-                  onClick={() => onNavigate('builder')}
-                  className="px-2.5 py-1 rounded-md text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20"
-                >
-                  Add Clean Step
-                </button>
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>Unique: <strong className="text-slate-200">{col.uniqueValues.toLocaleString()}</strong></span>
+                  <span>Missing: <strong className="text-slate-200">{col.missingPct}%</strong></span>
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] font-semibold text-slate-500 mb-1">
+                    <span>Quality</span>
+                    <span className="text-slate-300">{col.quality}%</span>
+                  </div>
+                  <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-red-500 to-amber-400 rounded-full"
+                      style={{ width: `${col.quality}%` }}
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+
+        {/* Tab 2: Table Data Preview */}
+        {activeTab === 'preview' && (
+          <DataTable
+            columns={displayInsights.slice(0, 8).map((c) => c.name)}
+            rows={rawRows.slice(0, 8)}
+            emptyMessage="Data structure profiled. Full tabular preview is rendered for uploaded CSV and delimited datasets."
+          />
+        )}
+
+        {/* Tab 3: Column Specifications */}
+        {activeTab === 'columns' && (
+          <div className="space-y-2">
+            {filteredColumns.map((col, idx) => (
+              <div key={idx} className="flex items-center justify-between p-3 rounded-2xl bg-[#131624] border border-slate-800 text-xs">
+                <span className="font-bold text-white">{col.name}</span>
+                <span className="text-slate-400">{col.dataType} • {col.uniqueValues.toLocaleString()} unique values</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-950/60 text-amber-300 border border-amber-500/40">
+                  {col.suggestions}
+                </span>
               </div>
             ))}
-            {columnInsights.filter((c) => c.missingPct > 0 || c.dataType === 'Date').length === 0 && (
-              <div className="p-6 text-center text-xs text-zinc-400 flex flex-col items-center gap-1.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span>All columns passed standard completeness and uniqueness audits with zero anomalies!</span>
+          </div>
+        )}
+
+        {/* Tab 4: Suggestions & Real Anomalies */}
+        {activeTab === 'suggestions' && (
+          <div className="space-y-3">
+            {duplicateCount > 0 && (
+              <div className="p-4 rounded-2xl bg-red-950/40 border border-red-500/40 text-xs text-red-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-red-400">
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                  <span>Duplicate Records Detected</span>
+                </div>
+                <p className="text-slate-300">
+                  Found <strong>{duplicateCount.toLocaleString()}</strong> exact duplicate rows in this dataset. Run the deduplication pipeline step to remove them automatically.
+                </p>
               </div>
             )}
+
+            {anomalies.map((anomaly, idx) => (
+              <div key={idx} className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-amber-400">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Profiler Finding #{idx + 1}</span>
+                </div>
+                <p className="text-slate-300">{anomaly}</p>
+              </div>
+            ))}
+
+            {displayInsights.some((c) => c.missingPct > 0) ? (
+              <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-amber-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Missing Values Detected</span>
+                </div>
+                <p className="text-slate-300">
+                  Columns with missing data:{' '}
+                  {displayInsights.filter((c) => c.missingPct > 0).map((c) => `${c.name} (${c.missingPct}%)`).join(', ')}.
+                </p>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Zero Null Values</span>
+                </div>
+                <p className="text-slate-300">All fields have 100% data completeness with zero missing records.</p>
+              </div>
+            )}
+
+            {displayInsights.some((c) => c.dataType === 'Date') && (
+              <div className="p-4 rounded-2xl bg-red-950/40 border border-red-500/40 text-xs text-red-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-red-400">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <span>Date Standardization Recommended</span>
+                </div>
+                <p className="text-slate-300">
+                  Standardize date columns ({displayInsights.filter((c) => c.dataType === 'Date').map((c) => c.name).join(', ')}) to ISO-8601 (YYYY-MM-DD).
+                </p>
+              </div>
+            )}
+
+            <div className="p-4 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 text-xs text-cyan-200 space-y-1">
+              <div className="font-bold flex items-center gap-1.5 text-cyan-400">
+                <BadgeCheck className="w-4 h-4" />
+                <span>Formula Defense & Sanitization</span>
+              </div>
+              <p className="text-slate-300">Enforce cell-level formula injection defense (=, +, -, @) before generating corporate reports.</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

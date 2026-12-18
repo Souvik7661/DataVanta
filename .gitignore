@@ -14,7 +14,10 @@ apps/web/node_modules/
 apps/web/dist/
 .DS_Store
 
-# Environment & Artifacts
+# Environment, Databases & Artifacts
 .env
 *.dump
+*.db
+*.sqlite*
+services/api/employee_dbs/
 scratch/

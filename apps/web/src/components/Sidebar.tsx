@@ -1,89 +1,131 @@
 import React from 'react';
 import type { ScreenView } from '../types';
+import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
-  FolderKanban,
-  UploadCloud,
-  Cpu,
+  Flame,
   Database,
-  Blocks,
-  History,
-  Users2,
+  Cpu,
+  ShieldCheck,
+  PlayCircle,
+  Bookmark,
   Settings,
+  HelpCircle,
+  LogOut,
 } from 'lucide-react';
 
 interface SidebarProps {
   currentScreen: ScreenView;
   onNavigate: (screen: ScreenView) => void;
+  onLogout?: () => void;
+  artifactsCount?: number;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate }) => {
-  const getActiveKey = (): string => {
-    switch (currentScreen) {
-      case 'dashboard': return 'dashboard';
-      case 'upload': return 'upload';
-      case 'profile': return 'datasets';
-      case 'builder':
-      case 'approve': return 'workflows';
-      case 'execution':
-      case 'results': return 'history';
-      default: return 'dashboard';
-    }
-  };
-  const activeKey = getActiveKey();
+export const Sidebar: React.FC<SidebarProps> = ({
+  currentScreen,
+  onNavigate,
+  onLogout,
+  artifactsCount = 0,
+}) => {
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, target: 'dashboard' as ScreenView },
-    { id: 'projects', label: 'Projects', icon: FolderKanban, target: 'dashboard' as ScreenView },
-    { id: 'upload', label: 'Upload Data', icon: UploadCloud, target: 'upload' as ScreenView },
-    { id: 'workflows', label: 'Workflows', icon: Cpu, target: 'builder' as ScreenView },
-    { id: 'datasets', label: 'Datasets', icon: Database, target: 'profile' as ScreenView },
-    { id: 'integrations', label: 'Integrations', icon: Blocks, target: 'upload' as ScreenView },
-    { id: 'history', label: 'History', icon: History, target: 'execution' as ScreenView },
-    { id: 'team', label: 'Team', icon: Users2, target: 'dashboard' as ScreenView },
-    { id: 'settings', label: 'Settings', icon: Settings, target: 'dashboard' as ScreenView },
+    { id: 'dashboard', label: 'Overview', icon: LayoutDashboard, target: 'dashboard' as ScreenView },
+    { id: 'upload', label: 'Upload Data', icon: Flame, target: 'upload' as ScreenView },
+    { id: 'profile', label: 'Datasets', icon: Database, target: 'profile' as ScreenView },
+    { id: 'builder', label: 'Workflows', icon: Cpu, target: 'builder' as ScreenView },
+    { id: 'approve', label: 'Approvals', icon: ShieldCheck, target: 'approve' as ScreenView },
+    { id: 'execution', label: 'Execution', icon: PlayCircle, target: 'execution' as ScreenView },
+    {
+      id: 'results',
+      label: 'Results & Reader',
+      icon: Bookmark,
+      target: 'results' as ScreenView,
+      badge: artifactsCount > 0 ? String(artifactsCount) : undefined,
+    },
   ];
 
   return (
-    <aside className="w-52 shrink-0 bg-[#0d0e12] border-r border-white/5 flex flex-col justify-between py-4 px-3 select-none">
+    <aside className="w-56 shrink-0 bg-[#090B12] border-r border-slate-800/80 flex flex-col justify-between py-6 px-3 select-none z-20">
       <div>
+        {/* Brand Logo in Cyber Enterprise Style */}
         <div
           onClick={() => onNavigate('landing')}
-          className="flex items-center gap-2 px-3 py-2 cursor-pointer group mb-5"
+          className="flex items-center gap-2.5 px-3 py-2 cursor-pointer group mb-7"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 flex items-center justify-center shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
-            <div className="w-3.5 h-3.5 border-2 border-black rotate-45 rounded-[2px]" />
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-red-600 via-amber-500 to-yellow-400 p-0.5 shadow-[0_0_15px_rgba(239,68,68,0.3)] group-hover:scale-105 transition-transform">
+            <div className="w-full h-full rounded-[10px] bg-[#0A0C14] flex items-center justify-center">
+              <div className="w-3.5 h-3.5 rounded-sm bg-gradient-to-tr from-red-500 to-amber-400 rotate-45 shadow-[0_0_8px_#EF4444]" />
+            </div>
           </div>
-          <span className="text-sm font-bold tracking-tight text-white">DataPilot</span>
+          <span className="text-base font-black tracking-tight text-white group-hover:text-red-400 transition-colors">
+            DataPilot
+          </span>
         </div>
-        <nav className="space-y-1">
+
+        {/* Navigation items matching the reference design */}
+        <nav className="space-y-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeKey === item.id;
+            const isActive = currentScreen === item.target;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 onClick={() => onNavigate(item.target)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                whileHover={{ x: 2 }}
+                whileTap={{ scale: 0.98 }}
+                className={`w-full relative flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#851d1d] text-white font-semibold shadow-md shadow-red-950/40'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                    ? 'bg-red-600/20 text-red-300 border border-red-500/40 shadow-[0_0_15px_rgba(239,68,68,0.2)]'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-zinc-400'}`} />
-                <span>{item.label}</span>
-              </button>
+                {/* Active indicator bar on left */}
+                {isActive && (
+                  <motion.div
+                    layoutId="activeNavIndicator"
+                    className="absolute -left-3 top-1.5 bottom-1.5 w-1 rounded-r-full bg-red-500 shadow-[0_0_8px_#EF4444]"
+                    transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+                  />
+                )}
+                <div className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-red-400' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span className="w-4 h-4 rounded-full bg-gradient-to-r from-red-600 to-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow-[0_0_8px_rgba(239,68,68,0.5)]">
+                    {item.badge}
+                  </span>
+                )}
+              </motion.button>
             );
           })}
         </nav>
       </div>
-      <div className="p-2 rounded-xl bg-white/[0.02] border border-white/5 flex items-center gap-2.5">
-        <div className="w-6 h-6 rounded-full bg-[#851d1d] text-white flex items-center justify-center text-[10px] font-bold">
-          A
-        </div>
-        <div className="overflow-hidden">
-          <p className="text-[11px] font-semibold text-zinc-200 truncate">Acme Corp</p>
-          <p className="text-[9px] text-zinc-500">Enterprise Pilot</p>
-        </div>
+
+      {/* Bottom section: Settings, Help, Log out */}
+      <div className="pt-4 border-t border-slate-800/80 space-y-1 text-slate-400">
+        <button
+          onClick={() => onNavigate('dashboard')}
+          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium hover:text-white hover:bg-slate-800/50 transition-colors"
+        >
+          <Settings className="w-4 h-4 text-slate-500" />
+          <span>Settings</span>
+        </button>
+        <button
+          onClick={() => onNavigate('dashboard')}
+          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium hover:text-white hover:bg-slate-800/50 transition-colors"
+        >
+          <HelpCircle className="w-4 h-4 text-slate-500" />
+          <span>Help</span>
+        </button>
+        <motion.button
+          whileHover={{ x: 2 }}
+          whileTap={{ scale: 0.97 }}
+          onClick={() => (onLogout ? onLogout() : onNavigate('auth'))}
+          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-950/40 transition-colors cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Log out</span>
+        </motion.button>
       </div>
     </aside>
   );
