@@ -45,14 +45,14 @@ export const DataVantaLogo: React.FC<DataVantaLogoProps> = ({
   animated = true,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const bgId = `dp-bg-${uid}`;
-  const rimId = `dp-rim-${uid}`;
-  const dGradId = `dp-d-${uid}`;
-  const dSpecId = `dp-dspec-${uid}`;
-  const goldId = `dp-gold-${uid}`;
-  const purpleId = `dp-purple-${uid}`;
-  const violetId = `dp-violet-${uid}`;
-  const glowId = `dp-glow-${uid}`;
+  const bgId = `dv-bg-${uid}`;
+  const rimId = `dv-rim-${uid}`;
+  const dGradId = `dv-d-${uid}`;
+  const dSpecId = `dv-dspec-${uid}`;
+  const goldId = `dv-gold-${uid}`;
+  const purpleId = `dv-purple-${uid}`;
+  const violetId = `dv-violet-${uid}`;
+  const glowId = `dv-glow-${uid}`;
 
   const getPixelFill = (tone: PixelSpec['tone']) => {
     if (tone === 'gold') return `url(#${goldId})`;
