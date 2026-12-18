@@ -435,11 +435,13 @@ export function App() {
           </div>
         )}
 
-        <CookieConsentBanner
-          onNavigate={navigateTo}
-          forceOpen={cookieModalForced}
-          onDismissForce={() => setCookieModalForced(false)}
-        />
+        {!showWelcomeSplash && (
+          <CookieConsentBanner
+            onNavigate={navigateTo}
+            forceOpen={cookieModalForced}
+            onDismissForce={() => setCookieModalForced(false)}
+          />
+        )}
       </div>
     </ThemeProvider>
   );
