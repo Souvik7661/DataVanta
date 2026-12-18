@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ScreenView } from '../types';
 import { motion } from 'framer-motion';
+import { DataPilotLogo } from './DataPilotLogo';
 import {
   LayoutDashboard,
   Flame,
@@ -46,17 +47,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="w-56 shrink-0 bg-[#090B12] border-r border-slate-800/80 flex flex-col justify-between py-6 px-3 select-none z-20">
       <div>
-        {/* Brand Logo in Cyber Enterprise Style */}
+        {/* Brand Logo */}
         <div
           onClick={() => onNavigate('landing')}
           className="flex items-center gap-2.5 px-3 py-2 cursor-pointer group mb-7"
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-red-600 via-amber-500 to-yellow-400 p-0.5 shadow-[0_0_15px_rgba(239,68,68,0.3)] group-hover:scale-105 transition-transform">
-            <div className="w-full h-full rounded-[10px] bg-[#0A0C14] flex items-center justify-center">
-              <div className="w-3.5 h-3.5 rounded-sm bg-gradient-to-tr from-red-500 to-amber-400 rotate-45 shadow-[0_0_8px_#EF4444]" />
-            </div>
-          </div>
-          <span className="text-base font-black tracking-tight text-white group-hover:text-red-400 transition-colors">
+          <DataPilotLogo size={34} />
+          <span className="text-base font-black tracking-tight text-white group-hover:text-amber-300 transition-colors">
             DataPilot
           </span>
         </div>

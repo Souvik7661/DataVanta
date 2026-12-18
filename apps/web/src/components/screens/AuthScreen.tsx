@@ -4,6 +4,7 @@ import { ArrowRight, ShieldCheck, Sparkles, LogIn, UserPlus } from 'lucide-react
 import { motion } from 'framer-motion';
 import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
+import { DataPilotLogo } from '../DataPilotLogo';
 import { AlertBanner } from '../ui/AlertBanner';
 import { EmployeeAuthFields } from '../ui/EmployeeAuthFields';
 import { useAuthForm } from '../../hooks/useAuthForm';
@@ -50,10 +51,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
         transition={{ duration: 0.4 }}
         className="max-w-md w-full p-8 rounded-[32px] bg-[#0E1019] border border-red-500/40 shadow-[0_0_50px_rgba(239,68,68,0.2)] relative z-10 text-center"
       >
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-600 via-amber-500 to-yellow-400 p-0.5 shadow-[0_0_15px_rgba(239,68,68,0.4)] mb-4 flex items-center justify-center">
-          <div className="w-full h-full rounded-[14px] bg-[#0A0C14] flex items-center justify-center">
-            <div className="w-5 h-5 rounded-sm bg-gradient-to-tr from-red-500 to-amber-400 rotate-45 shadow-[0_0_10px_#EF4444]" />
-          </div>
+        <div className="mx-auto mb-4 flex items-center justify-center">
+          <DataPilotLogo size={64} />
         </div>
 
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/60 border border-red-500/40 text-red-300 text-xs font-bold mb-3 shadow-sm">

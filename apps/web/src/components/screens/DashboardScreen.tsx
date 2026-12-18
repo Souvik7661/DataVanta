@@ -15,6 +15,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { NeoButton } from '../NeoButton';
+import { DataPilotLogo } from '../DataPilotLogo';
 import { UserAvatarBadge } from '../ui/UserAvatarBadge';
 import { WorkspaceVaultSection } from '../workspace/WorkspaceVaultSection';
 
@@ -67,10 +68,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Top Header Bar */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 pb-3 border-b border-slate-800/60">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#131624] border border-slate-700/80 text-white shadow-sm">
-            <div className="w-6 h-6 rounded-lg bg-red-600/20 border border-red-500/40 flex items-center justify-center font-black text-xs text-red-400">
-              D
-            </div>
+          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#131624] border border-slate-700/80 text-white shadow-sm">
+            <DataPilotLogo size={26} />
             <span className="text-xs font-bold tracking-wider uppercase text-slate-200">
               DataPilot Studio
             </span>

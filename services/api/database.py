@@ -44,7 +44,8 @@ ADMIN_DB = os.getenv("ADMIN_DB_NAME", "datapilot_admin")
 ADMIN_ID = os.getenv("DATAPILOT_ADMIN_ID", "ADMIN")
 ADMIN_PASSWORD = os.getenv("DATAPILOT_ADMIN_PASSWORD", "Admin@123")
 
-_BASE_DIR = Path(__file__).resolve().parent
+_DEFAULT_SQLITE_DIR = Path("/tmp/datapilot_db") if os.getenv("VERCEL") else Path(__file__).resolve().parent
+_BASE_DIR = Path(os.getenv("SQLITE_DATA_DIR", str(_DEFAULT_SQLITE_DIR)))
 ADMIN_SQLITE_PATH = _BASE_DIR / "datapilot_admin.db"
 EMPLOYEE_DBS_DIR = _BASE_DIR / "employee_dbs"
 

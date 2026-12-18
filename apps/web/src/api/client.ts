@@ -75,9 +75,14 @@ const buildWorkspaceDbName = (employeeId: string): string => {
 };
 
 const getDefaultBaseUrl = (): string => {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (typeof configured === 'string' && configured.trim()) {
+    return configured.trim().replace(/\/+$/, '');
+  }
   if (typeof window !== 'undefined') {
     const port = window.location.port;
     const hostname = window.location.hostname;
+    // Direct standalone Vite dev fallback when not behind a unified reverse proxy / Vercel router
     if (port === '4000' || port === '5173') {
       return `${window.location.protocol}//${hostname}:8000`;
     }
@@ -366,7 +371,7 @@ class DataPilotApiClient {
     }
 
     if (!res) {
-      throw new Error('Cannot reach backend server on port 8000. Please make sure the API is running.');
+      throw new Error('Cannot reach backend API service. Please verify the API service is running.');
     }
 
     if (!res.ok) {

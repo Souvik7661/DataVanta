@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Database, UserPlus } from 'lucide-react';
 import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
+import { DataPilotLogo } from '../DataPilotLogo';
 import { MacBookHeroShowcase } from '../landing/MacBookHeroShowcase';
 import { QuickGuideBookModal } from '../landing/QuickGuideBookModal';
 import { LandingAuthModal } from '../landing/LandingAuthModal';
@@ -56,12 +57,8 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
 
       {/* Top Navbar */}
       <header className="w-full max-w-7xl mx-auto flex items-center justify-between shrink-0 z-20 pt-1">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-gradient-to-tr from-amber-500 via-yellow-400 to-amber-600 rounded-lg flex items-center justify-center p-0.5 shadow-[0_0_15px_rgba(245,158,11,0.4)]">
-            <div className="w-full h-full bg-[#0B0D14] rounded-md flex items-center justify-center">
-              <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-400" />
-            </div>
-          </div>
+        <div className="flex items-center gap-2.5">
+          <DataPilotLogo size={34} />
           <span className="text-base font-black tracking-tight text-white">DataPilot</span>
         </div>
 
