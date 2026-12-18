@@ -1,4 +1,4 @@
--- DataPilot MySQL Schema Initialization Script
+-- DataVanta MySQL Schema Initialization Script
 -- Creates the separate Admin-only registry database (`datapilot_admin`).
 -- Dedicated per-employee databases (`emp_work_<id>`) are created automatically
 -- when each new employee registers via Sign In.

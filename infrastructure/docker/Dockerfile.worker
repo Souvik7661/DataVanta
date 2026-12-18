@@ -17,4 +17,4 @@ COPY packages/ ./packages/
 COPY engine/ ./engine/
 COPY services/ ./services/
 
-CMD ["python", "-c", "print('DataPilot Background Worker listening for execution jobs...')"]
+CMD ["python", "-c", "print('DataVanta Background Worker listening for execution jobs...')"]

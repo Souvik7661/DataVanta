@@ -1,4 +1,4 @@
-"""DataPilot Dataset Exporter.
+"""DataVanta Dataset Exporter.
 
 Produces sanitized, production-ready spreadsheets and CSVs with formula injection guards.
 Includes automated fallback if openpyxl is not installed in the host environment.
@@ -48,7 +48,7 @@ class DatasetExporter:
     @staticmethod
     def export_excel(
         df: pd.DataFrame,
-        summary_title: str = "DataPilot Cleaned Output",
+        summary_title: str = "DataVanta Cleaned Output",
         sheet_name: str = "Cleaned_Data",
     ) -> bytes:
         """Exports DataFrame to a professionally styled Excel (.xlsx) workbook."""

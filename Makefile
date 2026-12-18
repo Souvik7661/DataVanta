@@ -3,7 +3,7 @@
 PYTHON := $(shell which python3 2>/dev/null || echo python)
 
 help:
-	@echo "DataPilot Developer & Demo Commands"
+	@echo "DataVanta Developer & Demo Commands"
 	@echo "------------------------------------"
 	@echo "make install    : Install Python virtualenv & Node dependencies"
 	@echo "make test       : Run all deterministic unit and API integration tests"

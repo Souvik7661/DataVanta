@@ -1,4 +1,4 @@
-# DataPilot Enterprise Architecture Specification
+# DataVanta Enterprise Architecture Specification
 
 **System Tagline:** *"From messy data to trusted business results."*  
 **Architecture Pattern:** Modular Monolith with Isolated Deterministic Worker Pool  
@@ -8,7 +8,7 @@
 
 ## 1. Architectural Philosophy: AI Planning vs. Deterministic Execution
 
-The core architectural thesis of DataPilot is the strict separation between **AI planning** and **deterministic data execution**:
+The core architectural thesis of DataVanta is the strict separation between **AI planning** and **deterministic data execution**:
 
 1. **AI is the Planning Assistant:**
    - Interprets natural language user instructions.
@@ -24,7 +24,7 @@ The core architectural thesis of DataPilot is the strict separation between **AI
 
 ```
 +-----------------------------------------------------------------------------------------+
-|                                  DATAPILOT ARCHITECTURE                                 |
+|                                  DATAVANTA ARCHITECTURE                                 |
 +-----------------------------------------------------------------------------------------+
 |                                                                                         |
 |   +-----------------------+        HTTP / REST          +---------------------------+   |

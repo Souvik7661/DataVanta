@@ -1,4 +1,4 @@
-"""DataPilot Workflow Execution Runner.
+"""DataVanta Workflow Execution Runner.
 
 Executes approved workflow steps deterministically against tabular datasets,
 streaming real-time log events, computing step-level metrics, and generating
@@ -195,7 +195,7 @@ class WorkflowExecutionRunner:
             state["transformations_applied"] += 1
             logger(f"Computed summary aggregations grouped by {', '.join(cfg_groups)} ({len(summary_df)} groups).")
 
-            summary_bytes = DatasetExporter.export_excel(summary_df, summary_title="DataPilot Summary", sheet_name="Summary")
+            summary_bytes = DatasetExporter.export_excel(summary_df, summary_title="DataVanta Summary", sheet_name="Summary")
             state["artifacts"].append(
                 self._make_artifact(
                     "Summary.xlsx",
@@ -208,7 +208,7 @@ class WorkflowExecutionRunner:
 
         if op == "export_dataset":
             logger("Applying spreadsheet formula injection guards (=, +, -, @)...")
-            clean_excel_bytes = DatasetExporter.export_excel(df, summary_title="DataPilot Cleaned Dataset", sheet_name="Cleaned_Data")
+            clean_excel_bytes = DatasetExporter.export_excel(df, summary_title="DataVanta Cleaned Dataset", sheet_name="Cleaned_Data")
             clean_csv_bytes = DatasetExporter.export_csv(df)
 
             final_profile = DatasetProfiler.profile(df)
@@ -230,7 +230,7 @@ class WorkflowExecutionRunner:
                 for _, row in summary_df.head(6).iterrows():
                     report_lines.append(" | ".join(f"{k}: {v}" for k, v in row.items()))
 
-            pdf_bytes = DatasetExporter.export_pdf_report("DataPilot Execution & Compliance Report", report_lines)
+            pdf_bytes = DatasetExporter.export_pdf_report("DataVanta Execution & Compliance Report", report_lines)
             state["artifacts"].extend([
                 self._make_artifact(
                     "Cleaned_Data.xlsx",

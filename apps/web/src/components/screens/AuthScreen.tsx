@@ -4,7 +4,7 @@ import { ArrowRight, ShieldCheck, Sparkles, LogIn, UserPlus } from 'lucide-react
 import { motion } from 'framer-motion';
 import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
-import { DataPilotLogo } from '../DataPilotLogo';
+import { DataVantaLogo } from '../DataVantaLogo';
 import { AlertBanner } from '../ui/AlertBanner';
 import { EmployeeAuthFields } from '../ui/EmployeeAuthFields';
 import { useAuthForm } from '../../hooks/useAuthForm';
@@ -52,12 +52,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
         className="max-w-md w-full p-8 rounded-[32px] bg-[#0E1019] border border-red-500/40 shadow-[0_0_50px_rgba(239,68,68,0.2)] relative z-10 text-center"
       >
         <div className="mx-auto mb-4 flex items-center justify-center">
-          <DataPilotLogo size={64} />
+          <DataVantaLogo size={64} />
         </div>
 
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/60 border border-red-500/40 text-red-300 text-xs font-bold mb-3 shadow-sm">
           <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-          <span>DataPilot Operations Studio</span>
+          <span>DataVanta Operations Studio</span>
         </div>
 
         <h2 className="text-2xl font-black tracking-tight text-white mb-1">

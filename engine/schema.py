@@ -1,4 +1,4 @@
-"""DataPilot Canonical Workflow Specification.
+"""DataVanta Canonical Workflow Specification.
 
 Defines the strongly typed, validated schema for automated data workflows.
 Any workflow proposed by an AI planning agent must conform to this schema and pass

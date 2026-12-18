@@ -1,4 +1,4 @@
-"""DataPilot Deterministic Engine Package.
+"""DataVanta Deterministic Engine Package.
 
 Exposes high-level deterministic data automation components:
 - DatasetProfiler: Ingests & profiles tabular datasets (CSV/Excel).

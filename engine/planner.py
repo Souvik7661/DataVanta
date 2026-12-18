@@ -1,4 +1,4 @@
-"""DataPilot AI Planning Engine.
+"""DataVanta AI Planning Engine.
 
 Translates user natural language instructions into reviewable, strictly typed,
 deterministic workflow plans with step explanations, risk detection, and quality validation.

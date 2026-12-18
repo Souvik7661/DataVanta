@@ -1,4 +1,4 @@
-"""DataPilot Dataset Profiler.
+"""DataVanta Dataset Profiler.
 
 Calculates statistical summaries, cardinality, data quality metrics, missingness,
 and column-level anomaly indicators over tabular datasets.

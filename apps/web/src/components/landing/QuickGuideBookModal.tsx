@@ -34,7 +34,7 @@ const GUIDE_CHAPTERS: ChapterSpec[] = [
     page: 1,
     chapterLabel: 'Chapter 01',
     title: 'Universal Ingestion & Auto-Delimit',
-    body: 'DataPilot ingests Excel workbooks (.xlsx, .xls), CSV/TSV sheets, JSON records, and pasted spreadsheet tables without manual encoding adjustments. The profiler scans every column for null distributions, duplicates, and type mismatches instantly.',
+    body: 'DataVanta ingests Excel workbooks (.xlsx, .xls), CSV/TSV sheets, JSON records, and pasted spreadsheet tables without manual encoding adjustments. The profiler scans every column for null distributions, duplicates, and type mismatches instantly.',
     badgeText: 'Guaranteed 100% data integrity with zero runtime code execution on your source records.',
     icon: FileSpreadsheet,
     iconBg: 'from-emerald-600 to-teal-500 text-white',

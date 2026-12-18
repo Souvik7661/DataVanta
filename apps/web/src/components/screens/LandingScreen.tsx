@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Database, UserPlus } from 'lucide-react';
 import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
-import { DataPilotLogo } from '../DataPilotLogo';
+import { DataVantaLogo } from '../DataVantaLogo';
 import { MacBookHeroShowcase } from '../landing/MacBookHeroShowcase';
 import { QuickGuideBookModal } from '../landing/QuickGuideBookModal';
 import { LandingAuthModal } from '../landing/LandingAuthModal';
@@ -58,8 +58,8 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
       {/* Top Navbar */}
       <header className="w-full max-w-7xl mx-auto flex items-center justify-between shrink-0 z-20 pt-1">
         <div className="flex items-center gap-2.5">
-          <DataPilotLogo size={34} />
-          <span className="text-base font-black tracking-tight text-white">DataPilot</span>
+          <DataVantaLogo size={34} />
+          <span className="text-base font-black tracking-tight text-white">DataVanta</span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -89,7 +89,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
             </span>
           </h1>
           <p className="text-xs text-slate-400 max-w-2xl mx-auto font-normal leading-relaxed">
-            Enterprises lose countless hours firefighting broken formulas, unverified Excel sheets, and disconnected SQL silos. DataPilot replaces manual human error with pure deterministic workflows—turning messy tabular chaos into boardroom-ready intelligence.
+            Enterprises lose countless hours firefighting broken formulas, unverified Excel sheets, and disconnected SQL silos. DataVanta replaces manual human error with pure deterministic workflows—turning messy tabular chaos into boardroom-ready intelligence.
           </p>
         </motion.div>
 
@@ -247,7 +247,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
       </main>
 
       <footer className="w-full max-w-7xl mx-auto flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800/80 shrink-0 z-20">
-        <span>DataPilot Enterprise Technologies</span>
+        <span>DataVanta Enterprise Technologies</span>
         <span className="hidden sm:inline">The Deterministic Corporate Data Automation Platform</span>
         <span>v1.0.0</span>
       </footer>

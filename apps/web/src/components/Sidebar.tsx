@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ScreenView } from '../types';
 import { motion } from 'framer-motion';
-import { DataPilotLogo } from './DataPilotLogo';
+import { DataVantaLogo } from './DataVantaLogo';
 import {
   LayoutDashboard,
   Flame,
@@ -52,9 +52,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => onNavigate('landing')}
           className="flex items-center gap-2.5 px-3 py-2 cursor-pointer group mb-7"
         >
-          <DataPilotLogo size={34} />
+          <DataVantaLogo size={34} />
           <span className="text-base font-black tracking-tight text-white group-hover:text-amber-300 transition-colors">
-            DataPilot
+            DataVanta
           </span>
         </div>
 

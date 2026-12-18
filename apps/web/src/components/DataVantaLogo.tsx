@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { motion } from 'framer-motion';
 
-interface DataPilotLogoProps {
+interface DataVantaLogoProps {
   /** Pixel width & height of the square badge */
   size?: number;
   className?: string;
@@ -39,7 +39,7 @@ const CHART_BARS = [
   { x: 65.0, y: 41.5, h: 24.5, delay: 0.38 },
 ];
 
-export const DataPilotLogo: React.FC<DataPilotLogoProps> = ({
+export const DataVantaLogo: React.FC<DataVantaLogoProps> = ({
   size = 34,
   className = '',
   animated = true,
@@ -92,7 +92,7 @@ export const DataPilotLogo: React.FC<DataPilotLogoProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         className="relative z-10 w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]"
         role="img"
-        aria-label="DataPilot Logo"
+        aria-label="DataVanta Logo"
       >
         <defs>
           <radialGradient id={bgId} cx="32%" cy="78%" r="85%">

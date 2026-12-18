@@ -1,4 +1,4 @@
-"""DataPilot Enterprise REST API Service (FastAPI).
+"""DataVanta Enterprise REST API Service (FastAPI).
 
 Provides high-performance, versioned REST endpoints for file uploads,
 dataset profiling, AI workflow planning, cryptographic approvals, background job execution,
@@ -28,7 +28,7 @@ from engine import (
 )
 
 app = FastAPI(
-    title="DataPilot Enterprise API",
+    title="DataVanta Enterprise API",
     version="1.0.0",
     description="Deterministic AI Data Automation Platform REST API",
 )
@@ -251,7 +251,7 @@ def admin_list_employees(
 def health_check():
     return {
         "status": "healthy",
-        "service": "datapilot-api",
+        "service": "datavanta-api",
         "version": "1.0.0",
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }

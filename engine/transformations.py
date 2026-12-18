@@ -1,4 +1,4 @@
-"""DataPilot Deterministic Transformation Registry.
+"""DataVanta Deterministic Transformation Registry.
 
 Pure, auditable transformation functions executing strictly over tabular datasets.
 Each function returns a tuple of (result_dataframe, execution_metrics_dict).

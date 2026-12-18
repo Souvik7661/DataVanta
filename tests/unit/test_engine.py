@@ -1,4 +1,4 @@
-"""Unit tests for DataPilot Deterministic Engine.
+"""Unit tests for DataVanta Deterministic Engine.
 
 Compatible with both standard library `unittest` (zero setup) and `pytest`.
 """
@@ -18,7 +18,7 @@ from engine import (
 )
 
 
-class TestDataPilotEngine(unittest.TestCase):
+class TestDataVantaEngine(unittest.TestCase):
     def test_profiler_detects_duplicates_and_missing_values(self):
         df = pd.DataFrame({
             "ID": ["A1", "A2", "A1", "A3"],

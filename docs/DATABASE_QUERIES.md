@@ -1,6 +1,6 @@
-# DataPilot Multi-Database SQL Reference & Testing Queries
+# DataVanta Multi-Database SQL Reference & Testing Queries
 
-DataPilot isolates each employee inside their own personal database while storing employee credentials in a separate **Admin-only** registry database.
+DataVanta isolates each employee inside their own personal database while storing employee credentials in a separate **Admin-only** registry database.
 
 - **MySQL Server (`localhost:3306`):** Used automatically when the API server runs with MySQL reachable.
 - **SQLite Fallback (`services/api/datapilot_admin.db` & `services/api/employee_dbs/*.db`):** Used automatically when MySQL is offline or unreachable in a local sandbox.
@@ -55,7 +55,7 @@ SELECT employee_id, employee_name, password, workspace_db, created_at FROM emplo
 
 ## 2. Per-Employee Dedicated Database (`emp_work_<employee_id>`)
 
-When an employee registers (e.g., Employee ID `EMP101`, Name `XYZ`), DataPilot creates their isolated database `emp_work_emp101`.
+When an employee registers (e.g., Employee ID `EMP101`, Name `XYZ`), DataVanta creates their isolated database `emp_work_emp101`.
 
 ### MySQL Queries for a Particular Employee
 

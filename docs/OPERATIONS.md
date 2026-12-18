@@ -1,4 +1,4 @@
-# DataPilot Enterprise Operations & Deployment Runbook
+# DataVanta Enterprise Operations & Deployment Runbook
 
 **Audience:** Site Reliability Engineers (SRE), DevOps Engineers, Platform Administrators  
 **Platform Version:** 1.0.0  

@@ -1,4 +1,4 @@
-"""Integration tests for DataPilot REST API.
+"""Integration tests for DataVanta REST API.
 
 Compatible with both standard library `unittest` (zero setup) and `pytest`.
 """
@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from services.api.main import app
 
 
-class TestDataPilotAPI(unittest.TestCase):
+class TestDataVantaAPI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -19,7 +19,7 @@ class TestDataPilotAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["status"], "healthy")
-        self.assertEqual(data["service"], "datapilot-api")
+        self.assertEqual(data["service"], "datavanta-api")
 
     def test_file_upload_metadata_and_profiling(self):
         # 1. Upload a real CSV file

@@ -1,8 +1,8 @@
-# DataPilot | Enterprise AI Data Automation Platform
+# DataVanta | Enterprise AI Data Automation Platform
 
 > *"From messy data to trusted business results."*
 
-DataPilot is a commercial-grade, multi-tenant AI Data Automation Platform designed for enterprise analysts, finance teams, and operations departments. It bridges natural language AI planning with a **deterministic, cryptographically approved, and auditable execution engine**—eliminating untrusted code execution on corporate data.
+DataVanta is a commercial-grade, multi-tenant AI Data Automation Platform designed for enterprise analysts, finance teams, and operations departments. It bridges natural language AI planning with a **deterministic, cryptographically approved, and auditable execution engine**—eliminating untrusted code execution on corporate data.
 
 ---
 
@@ -90,4 +90,4 @@ Access the applications:
 
 ## License
 
-Commercial Enterprise License — DataPilot Technologies.
+Commercial Enterprise License — DataVanta Technologies.

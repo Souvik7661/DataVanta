@@ -1,5 +1,5 @@
 /**
- * DataPilot Centralized API Client.
+ * DataVanta Centralized API Client.
  *
  * Provides typed, resilient REST communications with the backend.
  * Automatically falls back to high-fidelity mock data if the backend is offline,
@@ -90,7 +90,7 @@ const getDefaultBaseUrl = (): string => {
   return '';
 };
 
-class DataPilotApiClient {
+class DataVantaApiClient {
   private baseUrl: string;
   private activeEmployeeId: string | null = null;
 
@@ -522,4 +522,4 @@ class DataPilotApiClient {
   }
 }
 
-export const apiClient = new DataPilotApiClient();
+export const apiClient = new DataVantaApiClient();

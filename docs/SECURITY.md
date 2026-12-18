@@ -1,4 +1,4 @@
-# DataPilot Enterprise Security & Compliance Specification
+# DataVanta Enterprise Security & Compliance Specification
 
 **Frameworks:** STRIDE Threat Model, OWASP Top 10 for LLM Applications, SOC 2 Type II Controls  
 **Classification:** Enterprise Security Baseline  
@@ -9,7 +9,7 @@
 
 Traditional data platforms frequently rely on dynamic Python code generation (`eval()`, `exec()`, or runtime notebooks) to execute AI instructions. This introduces catastrophic security vulnerabilities, including remote code execution (RCE), container escapes, and data exfiltration.
 
-DataPilot completely eliminates this attack vector:
+DataVanta completely eliminates this attack vector:
 
 1. **Pure Fixed Handlers:** All data transformations execute through fixed, deterministic Python functions in `engine/transformations.py`.
 2. **Schema-Constrained Actions:** The AI planning engine can only select from a predefined enum of valid operations (`inspect_dataset`, `remove_duplicates`, `parse_date`, `normalize_categories`, `aggregate`, `validate_data`, `export_dataset`).
@@ -33,7 +33,7 @@ To ensure that human reviewers maintain absolute authority over automated modifi
 
 When opening exported CSV or Excel spreadsheets in Microsoft Excel, Google Sheets, or LibreOffice, cells starting with formula triggers (`=`, `+`, `-`, `@`, `\t`, `\r`) can execute malicious DDE macros, launch local binaries, or exfiltrate data via outbound web queries.
 
-DataPilot embeds automated formula sanitization in `engine/exporter.py`:
+DataVanta embeds automated formula sanitization in `engine/exporter.py`:
 - Every string and categorical cell is scanned prior to export.
 - Any value starting with `=`, `+`, `-`, `@`, or control whitespace is prefixed with a single quotation mark (`'`).
 - Spreadsheet applications render the text harmlessly without executing formulas, neutralising formula injection entirely.
@@ -42,7 +42,7 @@ DataPilot embeds automated formula sanitization in `engine/exporter.py`:
 
 ## 4. STRIDE Threat Model & Mitigations
 
-| Threat Category | Potential Attack Vector | DataPilot Mitigation Strategy |
+| Threat Category | Potential Attack Vector | DataVanta Mitigation Strategy |
 |---|---|---|
 | **Spoofing** | Forging JWT tokens or cross-tenant session hijacking. | Cryptographically signed RS256 JWT tokens, strict workspace membership verification on every API route. |
 | **Tampering** | Altering workflow parameters after human approval. | Cryptographic hash binding (`SHA-256(canonical_json(workflow_spec))`). Any tampering invalidates the approval ID. |
