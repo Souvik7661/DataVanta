@@ -98,12 +98,12 @@ class DataVantaApiClient {
     this.baseUrl = baseUrl;
     if (typeof window !== 'undefined') {
       try {
-        const raw = sessionStorage.getItem('datapilot_current_session');
+        const raw = sessionStorage.getItem('datavanta_current_session');
         if (raw) {
           const parsed = JSON.parse(raw);
           this.activeEmployeeId = parsed?.employeeId || null;
         } else {
-          this.activeEmployeeId = sessionStorage.getItem('datapilot_current_employee');
+          this.activeEmployeeId = sessionStorage.getItem('datavanta_current_employee');
         }
       } catch {
         this.activeEmployeeId = null;
@@ -130,7 +130,7 @@ class DataVantaApiClient {
   // Local browser database sync for offline fallback
   private getLocalDb(): Record<string, LocalEmployeeEntry> {
     try {
-      const raw = localStorage.getItem('datapilot_employees_db');
+      const raw = localStorage.getItem('datavanta_employees_db');
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -139,7 +139,7 @@ class DataVantaApiClient {
 
   private saveLocalDb(db: Record<string, LocalEmployeeEntry>): void {
     try {
-      localStorage.setItem('datapilot_employees_db', JSON.stringify(db));
+      localStorage.setItem('datavanta_employees_db', JSON.stringify(db));
     } catch {
       // localStorage may be disabled
     }

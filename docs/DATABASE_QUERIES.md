@@ -3,22 +3,22 @@
 DataVanta isolates each employee inside their own personal database while storing employee credentials in a separate **Admin-only** registry database.
 
 - **MySQL Server (`localhost:3306`):** Used automatically when the API server runs with MySQL reachable.
-- **SQLite Fallback (`services/api/datapilot_admin.db` & `services/api/employee_dbs/*.db`):** Used automatically when MySQL is offline or unreachable in a local sandbox.
+- **SQLite Fallback (`services/api/datavanta_admin.db` & `services/api/employee_dbs/*.db`):** Used automatically when MySQL is offline or unreachable in a local sandbox.
 
 ---
 
-## 1. Admin-Only Registry Database (`datapilot_admin`)
+## 1. Admin-Only Registry Database (`datavanta_admin`)
 
 Only the Admin can query the total count and credentials table.
 
 ### MySQL Queries (`mysql -u root -p`)
 
 ```sql
--- 1. List all databases (you will see `datapilot_admin` + each employee's `emp_work_<id>` DB)
+-- 1. List all databases (you will see `datavanta_admin` + each employee's `emp_work_<id>` DB)
 SHOW DATABASES;
 
 -- 2. Select the Admin-only database
-USE datapilot_admin;
+USE datavanta_admin;
 
 -- 3. View total number of registered employees
 SELECT COUNT(*) AS total_employees FROM employees;
@@ -34,17 +34,17 @@ ORDER BY created_at DESC;
 ### Enforce Admin-Only Privileges in MySQL (Optional Hardening)
 
 ```sql
--- Restrict regular employee MySQL accounts so they CANNOT read datapilot_admin:
-CREATE USER IF NOT EXISTS 'datapilot_emp'@'localhost' IDENTIFIED BY 'EmployeeAccess@123';
-REVOKE ALL PRIVILEGES ON datapilot_admin.* FROM 'datapilot_emp'@'localhost';
+-- Restrict regular employee MySQL accounts so they CANNOT read datavanta_admin:
+CREATE USER IF NOT EXISTS 'datavanta_emp'@'localhost' IDENTIFIED BY 'EmployeeAccess@123';
+REVOKE ALL PRIVILEGES ON datavanta_admin.* FROM 'datavanta_emp'@'localhost';
 
--- Grant full Admin-only access to datapilot_admin:
-CREATE USER IF NOT EXISTS 'datapilot_admin_user'@'localhost' IDENTIFIED BY 'Admin@123';
-GRANT ALL PRIVILEGES ON datapilot_admin.* TO 'datapilot_admin_user'@'localhost';
+-- Grant full Admin-only access to datavanta_admin:
+CREATE USER IF NOT EXISTS 'datavanta_admin_user'@'localhost' IDENTIFIED BY 'Admin@123';
+GRANT ALL PRIVILEGES ON datavanta_admin.* TO 'datavanta_admin_user'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-### SQLite Equivalent (`sqlite3 services/api/datapilot_admin.db`)
+### SQLite Equivalent (`sqlite3 services/api/datavanta_admin.db`)
 
 ```sql
 SELECT COUNT(*) AS total_employees FROM employees;
@@ -131,7 +131,7 @@ WHERE grantee_employee_id = 'EMP102';
 ## 4. Testing Sign-In, Login ("Welcome XYZ"), & Access via API (`curl`)
 
 ```bash
-# 1. Sign In (New User) - automatically creates emp_work_emp101 & stores Name/ID/Password in datapilot_admin
+# 1. Sign In (New User) - automatically creates emp_work_emp101 & stores Name/ID/Password in datavanta_admin
 curl -X POST http://localhost:8000/v1/auth/signin \
   -H "Content-Type: application/json" \
   -d '{"employee_id":"EMP101","employee_name":"XYZ","password":"mypassword"}'

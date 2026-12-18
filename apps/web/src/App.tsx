@@ -61,11 +61,11 @@ export function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenView>('landing');
   const [employeeSession, setEmployeeSession] = useState<EmployeeSession | null>(() => {
     try {
-      const raw = sessionStorage.getItem('datapilot_current_session');
+      const raw = sessionStorage.getItem('datavanta_current_session');
       if (raw) {
         return JSON.parse(raw) as EmployeeSession;
       }
-      const legacyId = sessionStorage.getItem('datapilot_current_employee');
+      const legacyId = sessionStorage.getItem('datavanta_current_employee');
       if (legacyId) {
         return {
           employeeId: legacyId,
@@ -108,8 +108,8 @@ export function App() {
     apiClient.setActiveEmployeeId(session.employeeId);
     setShowWelcomePopup(true);
     try {
-      sessionStorage.setItem('datapilot_current_session', JSON.stringify(session));
-      sessionStorage.setItem('datapilot_current_employee', session.employeeId);
+      sessionStorage.setItem('datavanta_current_session', JSON.stringify(session));
+      sessionStorage.setItem('datavanta_current_employee', session.employeeId);
     } catch {
       // ignore storage restrictions
     }
@@ -120,8 +120,8 @@ export function App() {
     setShowWelcomePopup(false);
     apiClient.setActiveEmployeeId(null);
     try {
-      sessionStorage.removeItem('datapilot_current_session');
-      sessionStorage.removeItem('datapilot_current_employee');
+      sessionStorage.removeItem('datavanta_current_session');
+      sessionStorage.removeItem('datavanta_current_employee');
     } catch {
       // ignore storage restrictions
     }

@@ -291,7 +291,7 @@ class TestDataVantaAPI(unittest.TestCase):
         )
         self.assertEqual(admin_resp.status_code, 200)
         admin_data = admin_resp.json()
-        self.assertEqual(admin_data["admin_database"], "datapilot_admin")
+        self.assertEqual(admin_data["admin_database"], "datavanta_admin")
         emp_ids = {e["employee_id"] for e in admin_data["employees"]}
         self.assertIn("EMP-TEST-1001", emp_ids)
         self.assertIn("EMP-TEST-1002", emp_ids)
@@ -310,7 +310,7 @@ class TestDataVantaAPI(unittest.TestCase):
                 try:
                     with mysql_conn.cursor() as cur:
                         cur.execute(f"DROP DATABASE IF EXISTS `{db_name}`;")
-                        cur.execute("DELETE FROM datapilot_admin.employees WHERE employee_id LIKE 'EMP-TEST%';")
+                        cur.execute("DELETE FROM datavanta_admin.employees WHERE employee_id LIKE 'EMP-TEST%';")
                         mysql_conn.commit()
                 finally:
                     mysql_conn.close()

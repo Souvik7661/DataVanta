@@ -115,7 +115,7 @@ def _require_employee_header(x_employee_id: Optional[str]) -> str:
 
 @app.post("/v1/auth/signin", status_code=status.HTTP_201_CREATED)
 def auth_signin(req: SignInRequest):
-    """Registers a new employee (Name, Employee ID, Password) in `datapilot_admin` and creates their personal DB."""
+    """Registers a new employee (Name, Employee ID, Password) in `datavanta_admin` and creates their personal DB."""
     emp_id = req.employee_id.strip()
     emp_name = req.employee_name.strip()
     if not emp_id or not emp_name or not req.password:
@@ -238,7 +238,7 @@ def admin_list_employees(
     x_admin_id: Optional[str] = Header(default=None, alias="X-Admin-Id"),
     x_admin_password: Optional[str] = Header(default=None, alias="X-Admin-Password"),
 ):
-    """Admin-only endpoint exposing the separate `datapilot_admin` employee registry."""
+    """Admin-only endpoint exposing the separate `datavanta_admin` employee registry."""
     if not x_admin_id or not x_admin_password or not DBConnection.verify_admin(x_admin_id, x_admin_password):
         raise HTTPException(
             status_code=403,

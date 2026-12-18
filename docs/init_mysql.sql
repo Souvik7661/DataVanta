@@ -1,10 +1,10 @@
 -- DataVanta MySQL Schema Initialization Script
--- Creates the separate Admin-only registry database (`datapilot_admin`).
+-- Creates the separate Admin-only registry database (`datavanta_admin`).
 -- Dedicated per-employee databases (`emp_work_<id>`) are created automatically
 -- when each new employee registers via Sign In.
 
-CREATE DATABASE IF NOT EXISTS `datapilot_admin`;
-USE `datapilot_admin`;
+CREATE DATABASE IF NOT EXISTS `datavanta_admin`;
+USE `datavanta_admin`;
 
 CREATE TABLE IF NOT EXISTS `employees` (
     `employee_id` VARCHAR(50) PRIMARY KEY,

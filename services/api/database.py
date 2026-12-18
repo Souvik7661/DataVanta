@@ -1,8 +1,8 @@
 """Multi-Database Connection & Isolation Manager for DataVanta Enterprise.
 
 Architecture:
-1. Separate Admin-only Registry Database (`datapilot_admin` in MySQL /
-   `datapilot_admin.db` in SQLite fallback):
+1. Separate Admin-only Registry Database (`datavanta_admin` in MySQL /
+   `datavanta_admin.db` in SQLite fallback):
    - Stores total employees count, employee_id, employee_name, password, and
      each employee's dedicated personal workspace database name.
    - Accessible exclusively by the Admin.
@@ -38,15 +38,15 @@ MYSQL_HOST = os.getenv("DB_HOST", "127.0.0.1")
 MYSQL_PORT = int(os.getenv("DB_PORT", "3306"))
 MYSQL_USER = os.getenv("DB_USER", "root")
 MYSQL_PASSWORD = os.getenv("DB_PASSWORD", "Souvik@743128")
-ADMIN_DB = os.getenv("ADMIN_DB_NAME", "datapilot_admin")
+ADMIN_DB = os.getenv("ADMIN_DB_NAME", "datavanta_admin")
 
 # Admin Credentials (for API / Admin Portal verification)
-ADMIN_ID = os.getenv("DATAPILOT_ADMIN_ID", "ADMIN")
-ADMIN_PASSWORD = os.getenv("DATAPILOT_ADMIN_PASSWORD", "Admin@123")
+ADMIN_ID = os.getenv("DATAVANTA_ADMIN_ID", "ADMIN")
+ADMIN_PASSWORD = os.getenv("DATAVANTA_ADMIN_PASSWORD", "Admin@123")
 
 _DEFAULT_SQLITE_DIR = Path("/tmp/datavanta_db") if os.getenv("VERCEL") else Path(__file__).resolve().parent
 _BASE_DIR = Path(os.getenv("SQLITE_DATA_DIR", str(_DEFAULT_SQLITE_DIR)))
-ADMIN_SQLITE_PATH = _BASE_DIR / "datapilot_admin.db"
+ADMIN_SQLITE_PATH = _BASE_DIR / "datavanta_admin.db"
 EMPLOYEE_DBS_DIR = _BASE_DIR / "employee_dbs"
 
 _VALID_DB_RE = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
@@ -367,7 +367,7 @@ class DBConnection:
     def register_employee(
         cls, employee_id: str, employee_name: str, password: str
     ) -> Dict[str, Any]:
-        """Registers a new employee in `datapilot_admin` and creates their personal database."""
+        """Registers a new employee in `datavanta_admin` and creates their personal database."""
         cls.init_tables()
         emp_id = employee_id.strip()
         emp_name = employee_name.strip()
@@ -457,7 +457,7 @@ class DBConnection:
 
     @classmethod
     def get_admin_employees_directory(cls) -> Dict[str, Any]:
-        """Returns total employee count and full employee registry from `datapilot_admin`."""
+        """Returns total employee count and full employee registry from `datavanta_admin`."""
         cls.init_tables()
         admin_db = _validate_db_name(ADMIN_DB)
         rows: List[Dict[str, Any]] = []
