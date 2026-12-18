@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import type { ScreenView, ColumnInsight, JobExecutionResult } from '../../types';
 import {
   Plus,
@@ -17,7 +17,10 @@ import {
 import { NeoButton } from '../NeoButton';
 import { DataVantaLogo } from '../DataVantaLogo';
 import { UserAvatarBadge } from '../ui/UserAvatarBadge';
-import { WorkspaceVaultSection } from '../workspace/WorkspaceVaultSection';
+
+const WorkspaceVaultSection = lazy(() =>
+  import('../workspace/WorkspaceVaultSection').then((m) => ({ default: m.WorkspaceVaultSection }))
+);
 
 interface DashboardScreenProps {
   onNavigate: (screen: ScreenView) => void;
@@ -366,7 +369,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
       </div>
 
-      <WorkspaceVaultSection employeeId={employeeId} workspaceDb={workspaceDb} />
+      <Suspense fallback={null}>
+        <WorkspaceVaultSection employeeId={employeeId} workspaceDb={workspaceDb} />
+      </Suspense>
     </div>
   );
 };

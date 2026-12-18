@@ -27,6 +27,11 @@ export const LandingAuthModal: React.FC<LandingAuthModalProps> = ({
     setEmployeeId,
     password,
     setPassword,
+    honeypot,
+    setHoneypot,
+    challengeLabel,
+    botAnswer,
+    setBotAnswer,
     mode,
     switchMode,
     errorMsg,
@@ -136,6 +141,11 @@ export const LandingAuthModal: React.FC<LandingAuthModalProps> = ({
                 setEmployeeId={setEmployeeId}
                 password={password}
                 setPassword={setPassword}
+                honeypot={honeypot}
+                setHoneypot={setHoneypot}
+                challengeLabel={challengeLabel}
+                botAnswer={botAnswer}
+                setBotAnswer={setBotAnswer}
                 clearError={clearError}
                 autoFocus
               />

@@ -148,7 +148,8 @@ class DataVantaApiClient {
   async signInEmployee(
     employeeId: string,
     employeeName: string,
-    password: string
+    password: string,
+    website = ''
   ): Promise<AuthResult> {
     const empId = employeeId.trim();
     const empName = employeeName.trim();
@@ -162,6 +163,7 @@ class DataVantaApiClient {
           employee_id: empId,
           employee_name: empName,
           password,
+          website,
         }),
       });
       if (res.ok) {
@@ -206,14 +208,14 @@ class DataVantaApiClient {
     }
   }
 
-  async loginEmployee(employeeId: string, password: string): Promise<AuthResult> {
+  async loginEmployee(employeeId: string, password: string, website = ''): Promise<AuthResult> {
     const empId = employeeId.trim();
 
     try {
       const res = await fetch(`${this.baseUrl}/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ employee_id: empId, password }),
+        body: JSON.stringify({ employee_id: empId, password, website }),
       });
       if (res.ok) {
         const data = await res.json();

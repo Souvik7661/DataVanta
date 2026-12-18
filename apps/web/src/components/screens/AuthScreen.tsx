@@ -6,6 +6,7 @@ import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
 import { DataVantaLogo } from '../DataVantaLogo';
 import { AlertBanner } from '../ui/AlertBanner';
+import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { EmployeeAuthFields } from '../ui/EmployeeAuthFields';
 import { useAuthForm } from '../../hooks/useAuthForm';
 
@@ -22,6 +23,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
     setEmployeeId,
     password,
     setPassword,
+    honeypot,
+    setHoneypot,
+    challengeLabel,
+    botAnswer,
+    setBotAnswer,
     mode,
     switchMode,
     errorMsg,
@@ -60,9 +66,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
           <span>DataVanta Operations Studio</span>
         </div>
 
-        <h2 className="text-2xl font-black tracking-tight text-white mb-1">
+        <Breadcrumbs currentScreen="auth" onNavigate={onNavigate} className="justify-center flex" />
+
+        <h1 className="text-2xl font-black tracking-tight text-white mb-1">
           {mode === 'login' ? 'Employee Login' : 'Employee Sign In'}
-        </h2>
+        </h1>
         <p className="text-xs text-slate-400 mb-5">
           {mode === 'login'
             ? 'Enter your registered credentials to access your data workspace'
@@ -120,6 +128,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
             setEmployeeId={setEmployeeId}
             password={password}
             setPassword={setPassword}
+            honeypot={honeypot}
+            setHoneypot={setHoneypot}
+            challengeLabel={challengeLabel}
+            botAnswer={botAnswer}
+            setBotAnswer={setBotAnswer}
             clearError={clearError}
           />
 
@@ -147,9 +160,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onNavigate, onAuthSucces
           </NeoButton>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-center gap-2 text-[11px] text-slate-400">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span>SOC 2 Type II Certified • Persistent Database Engine</span>
+        <div className="mt-6 pt-4 border-t border-slate-800 space-y-2 text-[11px] text-slate-400">
+          <div className="flex items-center justify-center gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span>SOC 2 Type II Certified • Persistent Database Engine</span>
+          </div>
+          <nav aria-label="Legal links" className="flex items-center justify-center gap-3">
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); onNavigate('privacy'); }} className="hover:text-white underline-offset-4 hover:underline">
+              Privacy Policy
+            </a>
+            <span aria-hidden="true">•</span>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); onNavigate('terms'); }} className="hover:text-white underline-offset-4 hover:underline">
+              Terms &amp; Conditions
+            </a>
+          </nav>
         </div>
       </motion.div>
     </div>

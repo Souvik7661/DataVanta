@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import type {
   ScreenView,
   WorkflowStepItem,
@@ -13,7 +13,11 @@ import { ThemeProvider } from './components/ThemeContext';
 import { Sidebar } from './components/Sidebar';
 import { HeaderBar } from './components/HeaderBar';
 import { WelcomePopup } from './components/ui/WelcomePopup';
+import { Breadcrumbs } from './components/ui/Breadcrumbs';
+import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { LandingScreen } from './components/screens/LandingScreen';
+import { SCREEN_PATHS, pathToScreen } from './utils/routing';
+import { usePageSeo } from './hooks/usePageSeo';
 
 const AuthScreen = lazy(() =>
   import('./components/screens/AuthScreen').then((m) => ({ default: m.AuthScreen }))
@@ -49,16 +53,29 @@ const ResultsDownloadScreen = lazy(() =>
     default: m.ResultsDownloadScreen,
   }))
 );
+const LegalScreen = lazy(() =>
+  import('./components/screens/LegalScreen').then((m) => ({
+    default: m.LegalScreen,
+  }))
+);
+const NotFoundScreen = lazy(() =>
+  import('./components/screens/NotFoundScreen').then((m) => ({
+    default: m.NotFoundScreen,
+  }))
+);
 
 const ScreenFallback = () => (
-  <div className="w-full py-20 flex flex-col items-center justify-center gap-3 text-xs text-slate-400">
+  <div className="w-full py-20 flex flex-col items-center justify-center gap-3 text-xs text-slate-300">
     <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
     <span>Loading workspace view...</span>
   </div>
 );
 
 export function App() {
-  const [currentScreen, setCurrentScreen] = useState<ScreenView>('landing');
+  const [currentScreen, setCurrentScreen] = useState<ScreenView>(() =>
+    typeof window !== 'undefined' ? pathToScreen(window.location.pathname) : 'landing'
+  );
+  const [cookieModalForced, setCookieModalForced] = useState<boolean>(false);
   const [employeeSession, setEmployeeSession] = useState<EmployeeSession | null>(() => {
     try {
       const raw = sessionStorage.getItem('datavanta_current_session');
@@ -99,6 +116,45 @@ export function App() {
   const [workflowsRunCount, setWorkflowsRunCount] = useState<number>(0);
   const [backendOnline, setBackendOnline] = useState<boolean>(false);
 
+  // Clean URL navigation synchronized with History API
+  const navigateTo = useCallback((nextScreen: ScreenView) => {
+    setCurrentScreen(nextScreen);
+    if (typeof window !== 'undefined') {
+      const targetPath = SCREEN_PATHS[nextScreen] || '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ screen: nextScreen }, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  // Force HTTPS in deployed non-local production environments
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.protocol === 'http:') {
+      const host = window.location.hostname;
+      const isLocal =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.startsWith('192.168.') ||
+        host.startsWith('10.');
+      if (!isLocal) {
+        window.location.replace(window.location.href.replace(/^http:/, 'https:'));
+      }
+    }
+  }, []);
+
+  // Browser back/forward button support
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentScreen(pathToScreen(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Dynamic per-page SEO title, description, canonical, OpenGraph, and consent-gated analytics
+  usePageSeo(currentScreen);
+
   useEffect(() => {
     apiClient.checkHealth().then(setBackendOnline);
   }, []);
@@ -125,7 +181,7 @@ export function App() {
     } catch {
       // ignore storage restrictions
     }
-    setCurrentScreen('landing');
+    navigateTo('landing');
   };
 
   const handleFileLoaded = (
@@ -150,7 +206,6 @@ export function App() {
     setCurrentAnomalies(anomalies || []);
     setColumnInsights(insights || []);
     setRawRows(rowsData || []);
-    // Reset old workflow & execution when a new dataset is ingested
     setSteps([]);
     setWorkflowId(null);
     setContentHash(null);
@@ -171,7 +226,12 @@ export function App() {
     setWorkflowsRunCount((prev) => prev + 1);
   };
 
-  const isStandaloneLayout = currentScreen === 'landing' || currentScreen === 'auth';
+  const isStandaloneLayout =
+    currentScreen === 'landing' ||
+    currentScreen === 'auth' ||
+    currentScreen === 'privacy' ||
+    currentScreen === 'terms' ||
+    currentScreen === 'notfound';
 
   const screenVariants = {
     initial: { opacity: 0, y: 8 },
@@ -182,39 +242,75 @@ export function App() {
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-[#07080D] text-slate-100 flex flex-col relative font-sans selection:bg-red-500 selection:text-white overflow-x-hidden">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-400 focus:text-slate-950 focus:font-bold focus:text-xs"
+        >
+          Skip to main content
+        </a>
+
         <WelcomePopup
           session={employeeSession}
           open={showWelcomePopup}
           onClose={() => setShowWelcomePopup(false)}
         />
+
         {isStandaloneLayout ? (
           <div className="flex-1 w-full flex flex-col">
             <Suspense fallback={<ScreenFallback />}>
               <AnimatePresence mode="wait">
                 {currentScreen === 'landing' && (
-                <motion.div
-                  key="landing"
-                  variants={screenVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className="w-full"
-                >
-                  <LandingScreen onNavigate={setCurrentScreen} onAuthSuccess={handleAuthSuccess} />
-                </motion.div>
-              )}
-              {currentScreen === 'auth' && (
-                <motion.div
-                  key="auth"
-                  variants={screenVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className="w-full"
-                >
-                  <AuthScreen onNavigate={setCurrentScreen} onAuthSuccess={handleAuthSuccess} />
-                </motion.div>
-              )}
+                  <motion.div
+                    key="landing"
+                    variants={screenVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="w-full"
+                  >
+                    <LandingScreen
+                      onNavigate={navigateTo}
+                      onAuthSuccess={handleAuthSuccess}
+                      onOpenCookieSettings={() => setCookieModalForced(true)}
+                    />
+                  </motion.div>
+                )}
+                {currentScreen === 'auth' && (
+                  <motion.div
+                    key="auth"
+                    variants={screenVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="w-full"
+                  >
+                    <AuthScreen onNavigate={navigateTo} onAuthSuccess={handleAuthSuccess} />
+                  </motion.div>
+                )}
+                {(currentScreen === 'privacy' || currentScreen === 'terms') && (
+                  <motion.div
+                    key={currentScreen}
+                    variants={screenVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="w-full"
+                  >
+                    <LegalScreen docType={currentScreen} onNavigate={navigateTo} />
+                  </motion.div>
+                )}
+                {currentScreen === 'notfound' && (
+                  <motion.div
+                    key="notfound"
+                    variants={screenVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="w-full"
+                  >
+                    <NotFoundScreen onNavigate={navigateTo} />
+                  </motion.div>
+                )}
               </AnimatePresence>
             </Suspense>
           </div>
@@ -222,7 +318,7 @@ export function App() {
           <div className="flex-1 flex flex-row overflow-hidden min-h-screen">
             <Sidebar
               currentScreen={currentScreen}
-              onNavigate={setCurrentScreen}
+              onNavigate={navigateTo}
               onLogout={handleLogout}
               artifactsCount={jobResult?.artifacts?.length || 0}
             />
@@ -232,93 +328,100 @@ export function App() {
                 employeeId={employeeSession?.employeeId}
                 employeeName={employeeSession?.employeeName}
               />
-              <main className="flex-1 p-5 sm:p-7 max-w-7xl w-full mx-auto">
+              <main id="main-content" className="flex-1 p-4 sm:p-7 max-w-7xl w-full mx-auto">
+                <Breadcrumbs currentScreen={currentScreen} onNavigate={navigateTo} />
                 <Suspense fallback={<ScreenFallback />}>
                   <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentScreen}
-                    variants={screenVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    className="w-full"
-                  >
-                    {currentScreen === 'dashboard' && (
-                      <DashboardScreen
-                        onNavigate={setCurrentScreen}
-                        datasetCount={datasetCount}
-                        workflowsRunCount={workflowsRunCount}
-                        lastActiveFile={currentFilename}
-                        employeeId={employeeSession?.employeeId}
-                        employeeName={employeeSession?.employeeName}
-                        workspaceDb={employeeSession?.workspaceDb}
-                        currentRows={currentRows}
-                        currentCols={currentCols}
-                        columnInsights={columnInsights}
-                        lastJobResult={jobResult}
-                      />
-                    )}
-                    {currentScreen === 'upload' && (
-                      <UploadScreen onNavigate={setCurrentScreen} onFileLoaded={handleFileLoaded} />
-                    )}
-                    {currentScreen === 'profile' && (
-                      <DatasetProfileScreen
-                        onNavigate={setCurrentScreen}
-                        filename={currentFilename}
-                        rows={currentRows}
-                        cols={currentCols}
-                        fileSize={currentFileSize}
-                        qualityScore={currentQualityScore}
-                        duplicateCount={currentDuplicateCount}
-                        anomalies={currentAnomalies}
-                        columnInsights={columnInsights}
-                        rawRows={rawRows}
-                      />
-                    )}
-                    {currentScreen === 'builder' && (
-                      <WorkflowBuilderScreen
-                        onNavigate={setCurrentScreen}
-                        onStepsUpdated={setSteps}
-                        onPlanGenerated={handlePlanGenerated}
-                        currentSteps={steps}
-                        filename={currentFilename}
-                        fileId={currentFileId}
-                      />
-                    )}
-                    {currentScreen === 'approve' && (
-                      <ReviewApproveScreen
-                        onNavigate={setCurrentScreen}
-                        steps={steps}
-                        workflowId={workflowId}
-                        contentHash={contentHash}
-                        onStartExecution={() => setCurrentScreen('execution')}
-                      />
-                    )}
-                    {currentScreen === 'execution' && (
-                      <ExecutionProgressScreen
-                        onNavigate={setCurrentScreen}
-                        steps={steps}
-                        workflowId={workflowId}
-                        fileId={currentFileId}
-                        filename={currentFilename}
-                        onExecutionCompleted={handleExecutionCompleted}
-                      />
-                    )}
-                    {currentScreen === 'results' && (
-                      <ResultsDownloadScreen
-                        onNavigate={setCurrentScreen}
-                        filename={currentFilename}
-                        stepsCount={steps.length}
-                        jobResult={jobResult}
-                      />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
+                    <motion.div
+                      key={currentScreen}
+                      variants={screenVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      className="w-full"
+                    >
+                      {currentScreen === 'dashboard' && (
+                        <DashboardScreen
+                          onNavigate={navigateTo}
+                          datasetCount={datasetCount}
+                          workflowsRunCount={workflowsRunCount}
+                          lastActiveFile={currentFilename}
+                          employeeId={employeeSession?.employeeId}
+                          employeeName={employeeSession?.employeeName}
+                          workspaceDb={employeeSession?.workspaceDb}
+                          currentRows={currentRows}
+                          currentCols={currentCols}
+                          columnInsights={columnInsights}
+                          lastJobResult={jobResult}
+                        />
+                      )}
+                      {currentScreen === 'upload' && (
+                        <UploadScreen onNavigate={navigateTo} onFileLoaded={handleFileLoaded} />
+                      )}
+                      {currentScreen === 'profile' && (
+                        <DatasetProfileScreen
+                          onNavigate={navigateTo}
+                          filename={currentFilename}
+                          rows={currentRows}
+                          cols={currentCols}
+                          fileSize={currentFileSize}
+                          qualityScore={currentQualityScore}
+                          duplicateCount={currentDuplicateCount}
+                          anomalies={currentAnomalies}
+                          columnInsights={columnInsights}
+                          rawRows={rawRows}
+                        />
+                      )}
+                      {currentScreen === 'builder' && (
+                        <WorkflowBuilderScreen
+                          onNavigate={navigateTo}
+                          onStepsUpdated={setSteps}
+                          onPlanGenerated={handlePlanGenerated}
+                          currentSteps={steps}
+                          filename={currentFilename}
+                          fileId={currentFileId}
+                        />
+                      )}
+                      {currentScreen === 'approve' && (
+                        <ReviewApproveScreen
+                          onNavigate={navigateTo}
+                          steps={steps}
+                          workflowId={workflowId}
+                          contentHash={contentHash}
+                          onStartExecution={() => navigateTo('execution')}
+                        />
+                      )}
+                      {currentScreen === 'execution' && (
+                        <ExecutionProgressScreen
+                          onNavigate={navigateTo}
+                          steps={steps}
+                          workflowId={workflowId}
+                          fileId={currentFileId}
+                          filename={currentFilename}
+                          onExecutionCompleted={handleExecutionCompleted}
+                        />
+                      )}
+                      {currentScreen === 'results' && (
+                        <ResultsDownloadScreen
+                          onNavigate={navigateTo}
+                          filename={currentFilename}
+                          stepsCount={steps.length}
+                          jobResult={jobResult}
+                        />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
                 </Suspense>
               </main>
             </div>
           </div>
         )}
+
+        <CookieConsentBanner
+          onNavigate={navigateTo}
+          forceOpen={cookieModalForced}
+          onDismissForce={() => setCookieModalForced(false)}
+        />
       </div>
     </ThemeProvider>
   );

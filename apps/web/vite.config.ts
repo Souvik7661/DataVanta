@@ -6,11 +6,13 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    sourcemap: false,
     rolldownOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/framer-motion')) return 'vendor-motion';
           if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
+          if (id.includes('node_modules/canvas-confetti')) return 'vendor-confetti';
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'vendor-react';
         },
       },

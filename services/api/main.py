@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import datetime
 import io
+import os
 import sqlite3
+import time
 import uuid
+from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile, status
+from typing import Any, Deque, Dict, List, Optional
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -40,6 +43,39 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Sliding-window IP rate limiter for auth & admin spam/bot protection
+_RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
+_RATE_LIMIT_MAX = int(os.getenv("AUTH_RATE_LIMIT_MAX", "40"))
+_RATE_LIMIT_WINDOW_S = int(os.getenv("AUTH_RATE_LIMIT_WINDOW_S", "60"))
+
+
+def _enforce_rate_limit(request: Request, bucket: str) -> None:
+    """Blocks rapid automated bursts while allowing normal human and test traffic."""
+    client_ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "unknown")).split(",")[0].strip()
+    key = f"{bucket}:{client_ip}"
+    now = time.monotonic()
+    q = _RATE_BUCKETS[key]
+    while q and now - q[0] > _RATE_LIMIT_WINDOW_S:
+        q.popleft()
+    if len(q) >= _RATE_LIMIT_MAX:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests detected. Please wait a minute before trying again.",
+        )
+    q.append(now)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """Attaches strict security and transport headers on every API response."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if os.getenv("FORCE_HTTPS", "").lower() == "true" or request.headers.get("x-forwarded-proto") == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
+    return response
 
 # In-memory storage for datasets, workflows, and jobs
 IN_MEMORY_FILES: Dict[str, Dict[str, Any]] = {}
@@ -77,11 +113,13 @@ class SignInRequest(BaseModel):
     employee_id: str
     employee_name: str
     password: str
+    website: Optional[str] = None  # Honeypot anti-bot trap field
 
 
 class LoginRequest(BaseModel):
     employee_id: str
     password: str
+    website: Optional[str] = None  # Honeypot anti-bot trap field
 
 
 class AccessGrantRequest(BaseModel):
@@ -114,8 +152,12 @@ def _require_employee_header(x_employee_id: Optional[str]) -> str:
 
 
 @app.post("/v1/auth/signin", status_code=status.HTTP_201_CREATED)
-def auth_signin(req: SignInRequest):
+def auth_signin(req: SignInRequest, request: Request):
     """Registers a new employee (Name, Employee ID, Password) in `datavanta_admin` and creates their personal DB."""
+    _enforce_rate_limit(request, "signin")
+    if req.website and req.website.strip():
+        raise HTTPException(status_code=400, detail="Automated bot submission rejected")
+
     emp_id = req.employee_id.strip()
     emp_name = req.employee_name.strip()
     if not emp_id or not emp_name or not req.password:
@@ -128,8 +170,12 @@ def auth_signin(req: SignInRequest):
 
 
 @app.post("/v1/auth/login")
-def auth_login(req: LoginRequest):
+def auth_login(req: LoginRequest, request: Request):
     """Authenticates an existing employee and returns Welcome <Name> + their isolated DB name."""
+    _enforce_rate_limit(request, "login")
+    if req.website and req.website.strip():
+        raise HTTPException(status_code=400, detail="Automated bot submission rejected")
+
     emp_id = req.employee_id.strip()
     if not emp_id or not req.password:
         raise HTTPException(status_code=400, detail="Employee ID and password are required")
@@ -235,10 +281,12 @@ def revoke_workspace_access(
 
 @app.get("/v1/admin/employees")
 def admin_list_employees(
+    request: Request,
     x_admin_id: Optional[str] = Header(default=None, alias="X-Admin-Id"),
     x_admin_password: Optional[str] = Header(default=None, alias="X-Admin-Password"),
 ):
     """Admin-only endpoint exposing the separate `datavanta_admin` employee registry."""
+    _enforce_rate_limit(request, "admin")
     if not x_admin_id or not x_admin_password or not DBConnection.verify_admin(x_admin_id, x_admin_password):
         raise HTTPException(
             status_code=403,

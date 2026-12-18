@@ -23,8 +23,8 @@ export const EmptyStateCard: React.FC<EmptyStateCardProps> = ({
         <Icon className="w-8 h-8" />
       </div>
       <div>
-        <h2 className="text-xl font-black text-white">{title}</h2>
-        <p className="text-xs text-slate-400 mt-1 max-w-sm">{description}</p>
+        <h1 className="text-xl font-black text-white">{title}</h1>
+        <p className="text-xs text-slate-300 mt-1 max-w-sm">{description}</p>
       </div>
       <NeoButton variant="primary" onClick={onAction} className="px-6 py-2.5 text-xs">
         <span>{actionLabel}</span>

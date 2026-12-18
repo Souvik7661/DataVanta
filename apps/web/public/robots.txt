@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /privacy
+Allow: /terms
+Disallow: /v1/
+Disallow: /dashboard
+Disallow: /upload
+Disallow: /datasets
+Disallow: /workflows
+Disallow: /approvals
+Disallow: /execution
+Disallow: /results
+
+Sitemap: https://datavanta.app/sitemap.xml

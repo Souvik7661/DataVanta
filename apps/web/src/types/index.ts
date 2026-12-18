@@ -9,7 +9,10 @@ export type ScreenView =
   | 'builder'
   | 'approve'
   | 'execution'
-  | 'results';
+  | 'results'
+  | 'privacy'
+  | 'terms'
+  | 'notfound';
 
 export interface ColumnInsight {
   name: string;

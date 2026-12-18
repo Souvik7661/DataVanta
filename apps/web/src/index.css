@@ -43,7 +43,7 @@
   }
 
   [data-theme="light"] body {
-    background-image: url('/white-theme-bg.png');
+    background-image: url('/white-theme-bg.webp');
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -65,7 +65,7 @@
 [data-theme="light"] .bg-\[\#07080D\],
 [data-theme="light"] .bg-\[\#07080D\]\/90 {
   background-color: transparent !important;
-  background-image: url('/white-theme-bg.png') !important;
+  background-image: url('/white-theme-bg.webp') !important;
   background-size: cover !important;
   background-position: center !important;
   background-attachment: fixed !important;
@@ -163,7 +163,17 @@
 
 [data-theme="light"] .text-amber-300,
 [data-theme="light"] .text-amber-400 {
-  color: #D97706 !important;
+  color: #B45309 !important;
+}
+
+/* Accessibility Contrast & Focus Improvements */
+[data-theme="dark"] .text-slate-500 {
+  color: #94A3B8 !important;
+}
+
+:focus-visible {
+  outline: 2px solid #F59E0B;
+  outline-offset: 2px;
 }
 
 /* Dark Theme Neumorphism Helpers */

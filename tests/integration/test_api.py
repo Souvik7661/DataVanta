@@ -20,6 +20,14 @@ class TestDataVantaAPI(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["status"], "healthy")
         self.assertEqual(data["service"], "datavanta-api")
+        self.assertEqual(response.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(response.headers.get("x-frame-options"), "DENY")
+
+        bot_resp = self.client.post(
+            "/v1/auth/login",
+            json={"employee_id": "BOT-1", "password": "pw", "website": "https://spam.example"},
+        )
+        self.assertEqual(bot_resp.status_code, 400)
 
     def test_file_upload_metadata_and_profiling(self):
         # 1. Upload a real CSV file

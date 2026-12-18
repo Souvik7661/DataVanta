@@ -38,8 +38,12 @@ export const MacBookHeroShowcase: React.FC = () => {
     <div className="w-full max-w-[390px] sm:max-w-[430px] xl:max-w-[455px] mx-auto relative text-left select-none">
       <div className="relative w-full">
         <img
-          src="/macbook-air-real.png"
-          alt="Space Gray MacBook Air held in hand displaying Power BI Executive Dashboard"
+          src="/macbook-air-real.webp"
+          width={864}
+          height={895}
+          fetchPriority="high"
+          decoding="async"
+          alt="Space Gray MacBook Air held in hand displaying DataVanta Power BI Executive Dashboard"
           className="w-full h-auto block pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
         />
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import type { ScreenView, EmployeeSession } from '../../types';
 import { motion } from 'framer-motion';
 import { ArrowRight, Database, UserPlus } from 'lucide-react';
@@ -6,13 +6,20 @@ import { ThemeToggleButton } from '../ThemeToggleButton';
 import { NeoButton } from '../NeoButton';
 import { DataVantaLogo } from '../DataVantaLogo';
 import { MacBookHeroShowcase } from '../landing/MacBookHeroShowcase';
-import { QuickGuideBookModal } from '../landing/QuickGuideBookModal';
-import { LandingAuthModal } from '../landing/LandingAuthModal';
 import type { AuthMode } from '../../hooks/useAuthForm';
+import { trackEvent } from '../../utils/analytics';
+
+const QuickGuideBookModal = lazy(() =>
+  import('../landing/QuickGuideBookModal').then((m) => ({ default: m.QuickGuideBookModal }))
+);
+const LandingAuthModal = lazy(() =>
+  import('../landing/LandingAuthModal').then((m) => ({ default: m.LandingAuthModal }))
+);
 
 interface LandingScreenProps {
   onNavigate: (screen: ScreenView) => void;
   onAuthSuccess?: (session: EmployeeSession) => void;
+  onOpenCookieSettings?: () => void;
 }
 
 const EXCEL_ROWS = [
@@ -27,18 +34,23 @@ const SQL_ROWS = [
   ['Entity_X', 'SHA-256(Y)', 'Audit_Z'],
 ];
 
-export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuthSuccess }) => {
+export const LandingScreen: React.FC<LandingScreenProps> = ({
+  onNavigate,
+  onAuthSuccess,
+  onOpenCookieSettings,
+}) => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [showGuideModal, setShowGuideModal] = useState(false);
 
   const openAuth = (mode: AuthMode) => {
+    trackEvent(`cta_open_${mode}`, 'landing');
     setAuthMode(mode);
     setShowAuthModal(true);
   };
 
   return (
-    <div className="w-full h-screen max-h-screen overflow-hidden bg-[#07080D] text-slate-100 flex flex-col justify-between font-sans select-none px-4 py-2 sm:px-8 sm:py-3 relative">
+    <div className="w-full min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden bg-[#07080D] text-slate-100 flex flex-col justify-between font-sans select-none px-4 py-3 sm:px-8 sm:py-3 relative">
       {/* Ambient Radial Lighting */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[360px] bg-gradient-to-b from-red-600/15 via-amber-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[900px] h-[280px] bg-gradient-to-t from-red-600/20 via-orange-600/10 to-transparent rounded-full blur-3xl pointer-events-none" />
@@ -64,18 +76,25 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
 
         <div className="flex items-center gap-3">
           <ThemeToggleButton />
-          <NeoButton variant="secondary" onClick={() => openAuth('login')} className="text-xs px-4 py-1.5">
+          <a
+            href="/login"
+            onClick={(e) => {
+              e.preventDefault();
+              openAuth('login');
+            }}
+            className="text-xs font-bold text-slate-300 hover:text-white px-2.5 py-1.5 transition-colors"
+          >
             Log In
-          </NeoButton>
+          </a>
           <NeoButton variant="primary" onClick={() => openAuth('signin')} className="px-5 py-1.5 text-xs">
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Sign In</span>
+            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Get Started</span>
           </NeoButton>
         </div>
       </header>
 
       {/* Main Stage */}
-      <main className="w-full max-w-7xl mx-auto my-auto py-0.5 flex flex-col items-center justify-center relative z-10">
+      <main id="main-content" className="w-full max-w-7xl mx-auto my-auto py-2 lg:py-0.5 flex flex-col items-center justify-center relative z-10">
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -246,34 +265,80 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onNavigate, onAuth
         </div>
       </main>
 
-      <footer className="w-full max-w-7xl mx-auto flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800/80 shrink-0 z-20">
+      <footer className="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 pt-2 border-t border-slate-800/80 shrink-0 z-20">
         <span>DataVanta Enterprise Technologies</span>
-        <span className="hidden sm:inline">The Deterministic Corporate Data Automation Platform</span>
-        <span>v1.0.0</span>
+        <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-4">
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('privacy');
+            }}
+            className="hover:text-white underline-offset-4 hover:underline"
+          >
+            Privacy Policy
+          </a>
+          <a
+            href="/terms"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('terms');
+            }}
+            className="hover:text-white underline-offset-4 hover:underline"
+          >
+            Terms &amp; Conditions
+          </a>
+          <a
+            href="/login"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('auth');
+            }}
+            className="hover:text-white underline-offset-4 hover:underline"
+          >
+            Employee Portal
+          </a>
+          {onOpenCookieSettings && (
+            <button
+              type="button"
+              onClick={onOpenCookieSettings}
+              className="hover:text-white underline-offset-4 hover:underline cursor-pointer"
+            >
+              Cookie Preferences
+            </button>
+          )}
+        </nav>
+        <span className="text-slate-400">v1.0.0</span>
       </footer>
 
-      <LandingAuthModal
-        open={showAuthModal}
-        initialMode={authMode}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={(session, mode) => {
-          onAuthSuccess?.(session);
-          setShowAuthModal(false);
-          if (mode === 'signin') {
-            setShowGuideModal(true);
-          } else {
-            onNavigate('dashboard');
-          }
-        }}
-      />
+      <Suspense fallback={null}>
+        {showAuthModal && (
+          <LandingAuthModal
+            open={showAuthModal}
+            initialMode={authMode}
+            onClose={() => setShowAuthModal(false)}
+            onSuccess={(session, mode) => {
+              onAuthSuccess?.(session);
+              setShowAuthModal(false);
+              if (mode === 'signin') {
+                setShowGuideModal(true);
+              } else {
+                onNavigate('dashboard');
+              }
+            }}
+          />
+        )}
 
-      <QuickGuideBookModal
-        open={showGuideModal}
-        onFinish={() => {
-          setShowGuideModal(false);
-          onNavigate('dashboard');
-        }}
-      />
+        {showGuideModal && (
+          <QuickGuideBookModal
+            open={showGuideModal}
+            onFinish={() => {
+              setShowGuideModal(false);
+              onNavigate('dashboard');
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };
