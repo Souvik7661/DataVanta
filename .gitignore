@@ -16,6 +16,11 @@ apps/web/dist/
 
 # Environment, Databases & Artifacts
 .env
+.env.local
+apps/web/.env
+apps/web/.env.local
+firebase-debug.log*
+*-firebase-adminsdk-*.json
 *.dump
 *.db
 *.sqlite*

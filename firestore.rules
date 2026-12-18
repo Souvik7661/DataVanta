@@ -1,0 +1,452 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following Cloud Firestore
+    // data structures (Standard edition) for DataVanta:
+    //
+    // 1. Collection: admins/{uid}
+    //    Document ID: Firebase Auth UID
+    //    Access: Self-read only; client writes denied (Admin SDK / Console only).
+    //
+    // 2. Collection: admin_employees/{employeeKey}
+    //    Document ID: lowercase employee_id
+    //    Fields:
+    //      - employee_id: string (required, 2..64 chars)
+    //      - employee_name: string (required, 2..150 chars)
+    //      - workspace_db: string (required, matches ^emp_work_[a-z0-9_]{1,52}$, immutable for non-admin)
+    //      - uid: string (required, 1..128 chars, owner Firebase Auth UID, immutable for non-admin)
+    //      - role: string (required, 'employee' or 'admin'; non-admin create must be 'employee', immutable on non-admin update)
+    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //
+    // 3. Collection: employee_lookup/{employeeKey}
+    //    Document ID: lowercase employee_id
+    //    Fields (non-sensitive directory lookup; no PII such as email/password):
+    //      - employee_id: string (required, 2..64 chars)
+    //      - employee_name: string (required, 2..150 chars)
+    //      - workspace_db: string (required, matches ^emp_work_[a-z0-9_]{1,52}$, immutable for non-admin)
+    //      - uid: string (required, 1..128 chars, owner Firebase Auth UID, immutable for non-admin)
+    //
+    // 4. Collection: workspaces/{workspaceId}
+    //    Document ID: workspace_db name (e.g., emp_work_emp101)
+    //    Fields:
+    //      - owner_uid: string (required, 1..128 chars, immutable for non-admin)
+    //      - owner_employee_id: string (required, 2..64 chars)
+    //      - owner_name: string (required, 2..150 chars)
+    //      - workspace_db: string (required, == workspaceId, matches ^emp_work_[a-z0-9_]{1,52}$, immutable)
+    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //
+    // 5. Subcollection: workspaces/{workspaceId}/access_grants/{granteeUid}
+    //    Document ID: grantee Firebase Auth UID
+    //    Fields:
+    //      - grantee_uid: string (required, == granteeUid, 1..128 chars, immutable)
+    //      - grantee_employee_id: string (required, 2..64 chars)
+    //      - owner_uid: string (required, 1..128 chars, immutable)
+    //      - owner_employee_id: string (required, 2..64 chars)
+    //      - workspace_db: string (required, == workspaceId, immutable)
+    //      - permission: string (required, 'use' or 'read')
+    //      - granted_by: string (required, 2..64 chars)
+    //      - is_active: bool (required)
+    //      - granted_at: timestamp or ISO/SQL datetime string (required)
+    //      - revoked_at: timestamp, ISO/SQL datetime string, or null (optional)
+    //    Also supports collectionGroup('access_grants') reads filtered by grantee_uid / owner_uid / admin.
+    //
+    // 6. Subcollection: workspaces/{workspaceId}/datasets/{fileId}
+    //    Document ID: file_id
+    //    Fields:
+    //      - file_id: string (required, 1..64 chars, immutable on update)
+    //      - owner_uid: string (required, 1..128 chars, immutable)
+    //      - owner_employee_id: string (required, 2..64 chars)
+    //      - filename: string (required, 1..255 chars)
+    //      - file_size: string (required, 1..32 chars)
+    //      - row_count: number (required, >= 0 && <= 100000000)
+    //      - column_count: number (required, >= 0 && <= 10000)
+    //      - quality_score: number (required, 0..100)
+    //      - profile_json: string or null (optional, <= 200000 chars)
+    //      - raw_csv: string or null (optional, <= 750000 chars)
+    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //
+    // 7. Subcollection: workspaces/{workspaceId}/works/{workId}
+    //    Document ID: work_id
+    //    Fields:
+    //      - work_id: string (required, 1..64 chars, immutable on update)
+    //      - owner_uid: string (required, 1..128 chars, immutable)
+    //      - owner_employee_id: string (required, 2..64 chars)
+    //      - workspace_db: string (required, == workspaceId, immutable)
+    //      - title: string (required, 1..255 chars)
+    //      - file_id: string (required, 1..64 chars)
+    //      - filename: string (required, 1..255 chars)
+    //      - workflow_id: string or null (optional, <= 64 chars)
+    //      - job_id: string or null (optional, <= 64 chars)
+    //      - prompt: string or null (optional, <= 10000 chars)
+    //      - status: string (required, 1..40 chars)
+    //      - row_count: number (required, >= 0 && <= 100000000)
+    //      - column_count: number (required, >= 0 && <= 10000)
+    //      - quality_score: number (required, 0..100)
+    //      - key_results_json: string or null (optional, <= 100000 chars)
+    //      - cleaned_preview_json: string or null (optional, <= 300000 chars)
+    //      - summary_preview_json: string or null (optional, <= 300000 chars)
+    //      - artifacts_json: string or null (optional, <= 100000 chars)
+    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //      - updated_at: timestamp, ISO/SQL datetime string, or null (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.admin == true ||
+         exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isWorkspaceOwner(wsId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/workspaces/$(wsId)) &&
+        get(/databases/$(database)/documents/workspaces/$(wsId)).data.owner_uid == request.auth.uid;
+    }
+
+    function hasWorkspaceGrant(wsId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/workspaces/$(wsId)) &&
+        exists(/databases/$(database)/documents/workspaces/$(wsId)/access_grants/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspaces/$(wsId)/access_grants/$(request.auth.uid)).data.is_active == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUid(val) {
+      return isValidString(val, 1, 128);
+    }
+
+    function isValidWorkspaceDbName(val) {
+      return val is string && val.matches("^emp_work_[a-z0-9_]{1,52}$");
+    }
+
+    function isValidOptionalNullableString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        isValidString(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidTimestampOrDateString(val) {
+      return val is timestamp ||
+        (val is string &&
+         val.size() >= 10 &&
+         val.size() <= 64 &&
+         val.matches("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}.*$"));
+    }
+
+    function isValidOptionalNullableTimestampOrDateString(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        isValidTimestampOrDateString(request.resource.data[field]);
+    }
+
+    function isValidNonNegativeCount(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isValidQualityScore(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidAdminEmployee(data) {
+      return hasOnlyAllowedFields([
+          'employee_id', 'employee_name', 'workspace_db', 'uid', 'role', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'employee_id', 'employee_name', 'workspace_db', 'uid', 'role', 'created_at'
+        ]) &&
+        isValidString(data.employee_id, 2, 64) &&
+        isValidString(data.employee_name, 2, 150) &&
+        isValidWorkspaceDbName(data.workspace_db) &&
+        isValidUid(data.uid) &&
+        data.role in ['employee', 'admin'] &&
+        isValidTimestampOrDateString(data.created_at);
+    }
+
+    function isValidEmployeeLookup(data) {
+      return hasOnlyAllowedFields([
+          'employee_id', 'employee_name', 'workspace_db', 'uid'
+        ]) &&
+        hasRequiredFields([
+          'employee_id', 'employee_name', 'workspace_db', 'uid'
+        ]) &&
+        isValidString(data.employee_id, 2, 64) &&
+        isValidString(data.employee_name, 2, 150) &&
+        isValidWorkspaceDbName(data.workspace_db) &&
+        isValidUid(data.uid);
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return hasOnlyAllowedFields([
+          'owner_uid', 'owner_employee_id', 'owner_name', 'workspace_db', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'owner_uid', 'owner_employee_id', 'owner_name', 'workspace_db', 'created_at'
+        ]) &&
+        isValidUid(data.owner_uid) &&
+        isValidString(data.owner_employee_id, 2, 64) &&
+        isValidString(data.owner_name, 2, 150) &&
+        isValidWorkspaceDbName(data.workspace_db) &&
+        data.workspace_db == workspaceId &&
+        isValidTimestampOrDateString(data.created_at);
+    }
+
+    function isValidAccessGrant(data, workspaceId, granteeUid) {
+      return hasOnlyAllowedFields([
+          'grantee_uid', 'grantee_employee_id', 'owner_uid', 'owner_employee_id',
+          'workspace_db', 'permission', 'granted_by', 'is_active', 'granted_at', 'revoked_at'
+        ]) &&
+        hasRequiredFields([
+          'grantee_uid', 'grantee_employee_id', 'owner_uid', 'owner_employee_id',
+          'workspace_db', 'permission', 'granted_by', 'is_active', 'granted_at'
+        ]) &&
+        isValidUid(data.grantee_uid) &&
+        data.grantee_uid == granteeUid &&
+        isValidString(data.grantee_employee_id, 2, 64) &&
+        isValidUid(data.owner_uid) &&
+        isValidString(data.owner_employee_id, 2, 64) &&
+        data.workspace_db is string &&
+        data.workspace_db == workspaceId &&
+        data.permission in ['use', 'read'] &&
+        isValidString(data.granted_by, 2, 64) &&
+        data.is_active is bool &&
+        isValidTimestampOrDateString(data.granted_at) &&
+        isValidOptionalNullableTimestampOrDateString('revoked_at');
+    }
+
+    function isValidDataset(data) {
+      return hasOnlyAllowedFields([
+          'file_id', 'owner_uid', 'owner_employee_id', 'filename', 'file_size',
+          'row_count', 'column_count', 'quality_score', 'profile_json', 'raw_csv', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'file_id', 'owner_uid', 'owner_employee_id', 'filename', 'file_size',
+          'row_count', 'column_count', 'quality_score', 'created_at'
+        ]) &&
+        isValidString(data.file_id, 1, 64) &&
+        isValidUid(data.owner_uid) &&
+        isValidString(data.owner_employee_id, 2, 64) &&
+        isValidString(data.filename, 1, 255) &&
+        isValidString(data.file_size, 1, 32) &&
+        isValidNonNegativeCount(data.row_count, 100000000) &&
+        isValidNonNegativeCount(data.column_count, 10000) &&
+        isValidQualityScore(data.quality_score) &&
+        isValidOptionalNullableString('profile_json', 0, 200000) &&
+        isValidOptionalNullableString('raw_csv', 0, 750000) &&
+        isValidTimestampOrDateString(data.created_at);
+    }
+
+    function isValidWork(data, workspaceId) {
+      return hasOnlyAllowedFields([
+          'work_id', 'owner_uid', 'owner_employee_id', 'workspace_db', 'title',
+          'file_id', 'filename', 'workflow_id', 'job_id', 'prompt', 'status',
+          'row_count', 'column_count', 'quality_score', 'key_results_json',
+          'cleaned_preview_json', 'summary_preview_json', 'artifacts_json',
+          'created_at', 'updated_at'
+        ]) &&
+        hasRequiredFields([
+          'work_id', 'owner_uid', 'owner_employee_id', 'workspace_db', 'title',
+          'file_id', 'filename', 'status', 'row_count', 'column_count',
+          'quality_score', 'created_at'
+        ]) &&
+        isValidString(data.work_id, 1, 64) &&
+        isValidUid(data.owner_uid) &&
+        isValidString(data.owner_employee_id, 2, 64) &&
+        data.workspace_db is string &&
+        data.workspace_db == workspaceId &&
+        isValidString(data.title, 1, 255) &&
+        isValidString(data.file_id, 1, 64) &&
+        isValidString(data.filename, 1, 255) &&
+        isValidOptionalNullableString('workflow_id', 0, 64) &&
+        isValidOptionalNullableString('job_id', 0, 64) &&
+        isValidOptionalNullableString('prompt', 0, 10000) &&
+        isValidString(data.status, 1, 40) &&
+        isValidNonNegativeCount(data.row_count, 100000000) &&
+        isValidNonNegativeCount(data.column_count, 10000) &&
+        isValidQualityScore(data.quality_score) &&
+        isValidOptionalNullableString('key_results_json', 0, 100000) &&
+        isValidOptionalNullableString('cleaned_preview_json', 0, 300000) &&
+        isValidOptionalNullableString('summary_preview_json', 0, 300000) &&
+        isValidOptionalNullableString('artifacts_json', 0, 100000) &&
+        isValidTimestampOrDateString(data.created_at) &&
+        isValidOptionalNullableTimestampOrDateString('updated_at');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Admins registry (provisioned only via Admin SDK / Firebase Console)
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // 2. Admin-managed employee directory
+    match /admin_employees/{employeeKey} {
+      allow get: if isAuthenticated() && (isDocOwner() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAuthenticated() &&
+        isValidAdminEmployee(request.resource.data) &&
+        uidUnchanged() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'employee';
+      allow update: if isAuthenticated() &&
+        isValidAdminEmployee(request.resource.data) &&
+        areImmutableFieldsUnchanged(['created_at']) &&
+        (
+          (isDocOwner() &&
+           uidNotModified() &&
+           areImmutableFieldsUnchanged(['uid', 'workspace_db', 'role'])) ||
+          isAdmin()
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 3. Employee lookup directory (non-PII mapping: employeeKey -> uid & workspace_db)
+    match /employee_lookup/{employeeKey} {
+      allow get: if isAuthenticated();
+      allow list: if isAdmin();
+      allow create: if isAuthenticated() &&
+        isValidEmployeeLookup(request.resource.data) &&
+        uidUnchanged() &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        isValidEmployeeLookup(request.resource.data) &&
+        (
+          (isDocOwner() &&
+           uidNotModified() &&
+           areImmutableFieldsUnchanged(['uid', 'workspace_db'])) ||
+          isAdmin()
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 4. Dedicated per-employee workspace database roots
+    match /workspaces/{workspaceId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.owner_uid == request.auth.uid ||
+         hasWorkspaceGrant(workspaceId) ||
+         isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidWorkspace(request.resource.data, workspaceId) &&
+        request.resource.data.owner_uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        isValidWorkspace(request.resource.data, workspaceId) &&
+        areImmutableFieldsUnchanged(['created_at']) &&
+        (
+          (resource.data.owner_uid == request.auth.uid &&
+           areImmutableFieldsUnchanged(['owner_uid', 'workspace_db'])) ||
+          isAdmin()
+        );
+      allow delete: if isAdmin();
+
+      // 5. Workspace access grants subcollection
+      match /access_grants/{granteeUid} {
+        allow read: if isWorkspaceOwner(workspaceId) ||
+          isOwner(granteeUid) ||
+          isAdmin();
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidAccessGrant(request.resource.data, workspaceId, granteeUid) &&
+          request.resource.data.owner_uid == request.auth.uid;
+        allow update: if isWorkspaceOwner(workspaceId) &&
+          isValidAccessGrant(request.resource.data, workspaceId, granteeUid) &&
+          request.resource.data.owner_uid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['grantee_uid', 'owner_uid', 'workspace_db']);
+        allow delete: if isWorkspaceOwner(workspaceId) || isAdmin();
+      }
+
+      // 6. Workspace datasets subcollection
+      match /datasets/{fileId} {
+        allow read: if isWorkspaceOwner(workspaceId) ||
+          hasWorkspaceGrant(workspaceId) ||
+          isAdmin();
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidDataset(request.resource.data) &&
+          request.resource.data.owner_uid == request.auth.uid;
+        allow update: if isWorkspaceOwner(workspaceId) &&
+          isValidDataset(request.resource.data) &&
+          areImmutableFieldsUnchanged(['file_id', 'owner_uid', 'created_at']);
+        allow delete: if isWorkspaceOwner(workspaceId) || isAdmin();
+      }
+
+      // 7. Workspace works subcollection
+      match /works/{workId} {
+        allow read: if isWorkspaceOwner(workspaceId) ||
+          hasWorkspaceGrant(workspaceId) ||
+          isAdmin();
+        allow create: if isWorkspaceOwner(workspaceId) &&
+          isValidWork(request.resource.data, workspaceId) &&
+          request.resource.data.owner_uid == request.auth.uid;
+        allow update: if isWorkspaceOwner(workspaceId) &&
+          isValidWork(request.resource.data, workspaceId) &&
+          areImmutableFieldsUnchanged(['work_id', 'owner_uid', 'workspace_db', 'created_at']);
+        allow delete: if isWorkspaceOwner(workspaceId) || isAdmin();
+      }
+    }
+
+    // Collection group query support for finding workspaces shared with the current user:
+    // collectionGroup('access_grants').where('grantee_uid', '==', uid).where('is_active', '==', true)
+    match /{path=**}/access_grants/{granteeUid} {
+      allow read: if isAuthenticated() &&
+        (resource.data.grantee_uid == request.auth.uid ||
+         resource.data.owner_uid == request.auth.uid ||
+         isAdmin());
+    }
+
+    // Default deny for all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

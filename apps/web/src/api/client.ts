@@ -65,14 +65,8 @@ interface LocalEmployeeEntry {
   workspace_db: string;
 }
 
-const buildWorkspaceDbName = (employeeId: string): string => {
-  const slug = employeeId
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return `emp_work_${(slug || 'user').slice(0, 48)}`;
-};
+import { firebaseService } from '../lib/firebaseService';
+import { buildWorkspaceDbName } from '../lib/firebase';
 
 const getDefaultBaseUrl = (): string => {
   const configured = import.meta.env.VITE_API_BASE_URL;
@@ -98,12 +92,16 @@ class DataVantaApiClient {
     this.baseUrl = baseUrl;
     if (typeof window !== 'undefined') {
       try {
-        const raw = sessionStorage.getItem('datavanta_current_session');
+        const raw =
+          localStorage.getItem('datavanta_current_session') ||
+          sessionStorage.getItem('datavanta_current_session');
         if (raw) {
           const parsed = JSON.parse(raw);
           this.activeEmployeeId = parsed?.employeeId || null;
         } else {
-          this.activeEmployeeId = sessionStorage.getItem('datavanta_current_employee');
+          this.activeEmployeeId =
+            localStorage.getItem('datavanta_current_employee') ||
+            sessionStorage.getItem('datavanta_current_employee');
         }
       } catch {
         this.activeEmployeeId = null;
@@ -119,6 +117,19 @@ class DataVantaApiClient {
     const headers: Record<string, string> = { ...extra };
     if (this.activeEmployeeId) {
       headers['X-Employee-ID'] = this.activeEmployeeId;
+    }
+    return headers;
+  }
+
+  private async getEmployeeHeadersAsync(
+    extra: Record<string, string> = {}
+  ): Promise<Record<string, string>> {
+    const headers = this.getEmployeeHeaders(extra);
+    if (firebaseService.isEnabled()) {
+      const token = await firebaseService.getIdToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
     }
     return headers;
   }
@@ -155,6 +166,37 @@ class DataVantaApiClient {
     const empName = employeeName.trim();
     const defaultDb = buildWorkspaceDbName(empId);
 
+    // 1. Primary Firebase Auth + Cloud Firestore Registration
+    if (firebaseService.isEnabled()) {
+      const fbRes = await firebaseService.signInEmployee(empId, empName, password);
+      if (fbRes.success) {
+        const workspaceDb = fbRes.workspace_db || defaultDb;
+        const localDb = this.getLocalDb();
+        localDb[empId] = { employee_name: empName, password, workspace_db: workspaceDb };
+        this.saveLocalDb(localDb);
+        this.setActiveEmployeeId(empId);
+
+        // Best-effort sync to FastAPI backend
+        fetch(`${this.baseUrl}/v1/auth/signin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ employee_id: empId, employee_name: empName, password, website }),
+        }).catch(() => null);
+
+        return {
+          success: true,
+          employee_id: empId,
+          employee_name: empName,
+          workspace_db: workspaceDb,
+          message: fbRes.message || `Welcome ${empName}`,
+        };
+      }
+      if (fbRes.error?.toLowerCase().includes('already registered')) {
+        return { success: false, error: fbRes.error };
+      }
+    }
+
+    // 2. Backend / Offline Fallback
     try {
       const res = await fetch(`${this.baseUrl}/v1/auth/signin`, {
         method: 'POST',
@@ -187,9 +229,8 @@ class DataVantaApiClient {
         error: errData?.detail || 'Registration failed. Employee ID may already exist.',
       };
     } catch {
-      // Offline fallback: store locally
       const localDb = this.getLocalDb();
-      if (empId in localDb) {
+      if (this.findLocalEmployee(localDb, empId)) {
         return {
           success: false,
           error: `Employee ID '${empId}' is already registered. Please Log In instead.`,
@@ -208,9 +249,58 @@ class DataVantaApiClient {
     }
   }
 
+  private findLocalEmployee(
+    localDb: Record<string, LocalEmployeeEntry>,
+    empId: string
+  ): { key: string; entry: LocalEmployeeEntry } | null {
+    const exact = localDb[empId];
+    if (exact) return { key: empId, entry: exact };
+    const matchedKey = Object.keys(localDb).find((k) => k.toLowerCase() === empId.toLowerCase());
+    return matchedKey ? { key: matchedKey, entry: localDb[matchedKey] } : null;
+  }
+
   async loginEmployee(employeeId: string, password: string, website = ''): Promise<AuthResult> {
     const empId = employeeId.trim();
+    const localDb = this.getLocalDb();
+    const localMatch = this.findLocalEmployee(localDb, empId);
 
+    // 1. Primary Firebase Auth + Cloud Firestore Login
+    if (firebaseService.isEnabled()) {
+      const fbRes = await firebaseService.loginEmployee(empId, password);
+      if (fbRes.success) {
+        const canonicalId = fbRes.employee_id || empId;
+        const empName = fbRes.employee_name || canonicalId;
+        const workspaceDb = fbRes.workspace_db || buildWorkspaceDbName(canonicalId);
+        localDb[canonicalId] = { employee_name: empName, password, workspace_db: workspaceDb };
+        this.saveLocalDb(localDb);
+        this.setActiveEmployeeId(canonicalId);
+
+        // Best-effort sync to FastAPI backend
+        fetch(`${this.baseUrl}/v1/auth/signin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            employee_id: canonicalId,
+            employee_name: empName,
+            password,
+            website,
+          }),
+        }).catch(() => null);
+
+        return {
+          success: true,
+          employee_id: canonicalId,
+          employee_name: empName,
+          workspace_db: workspaceDb,
+          message: fbRes.message || `Welcome ${empName}`,
+        };
+      }
+      if (fbRes.error?.toLowerCase().includes('incorrect password')) {
+        return { success: false, error: fbRes.error };
+      }
+    }
+
+    // 2. Backend / Legacy migration fallback
     try {
       const res = await fetch(`${this.baseUrl}/v1/auth/login`, {
         method: 'POST',
@@ -219,45 +309,80 @@ class DataVantaApiClient {
       });
       if (res.ok) {
         const data = await res.json();
-        const empName = data.employee_name || empId;
-        const workspaceDb = data.workspace_db || buildWorkspaceDbName(empId);
-        this.setActiveEmployeeId(empId);
+        const canonicalId = data.employee_id || empId;
+        const empName = data.employee_name || canonicalId;
+        const workspaceDb = data.workspace_db || buildWorkspaceDbName(canonicalId);
+        localDb[canonicalId] = { employee_name: empName, password, workspace_db: workspaceDb };
+        this.saveLocalDb(localDb);
+        this.setActiveEmployeeId(canonicalId);
+
+        // Auto-migrate legacy account into Firebase Auth + Firestore seamlessly
+        if (firebaseService.isEnabled()) {
+          await firebaseService.signInEmployee(canonicalId, empName, password).catch(() => null);
+        }
+
         return {
           success: true,
-          employee_id: empId,
+          employee_id: canonicalId,
           employee_name: empName,
           workspace_db: workspaceDb,
           message: data.message || `Welcome ${empName}`,
         };
       }
       const errData = await res.json().catch(() => null);
-      if (res.status === 404) {
-        return { success: false, error: errData?.detail || 'New user, first sign in' };
-      }
       if (res.status === 401) {
         return { success: false, error: errData?.detail || 'Incorrect password for this Employee ID' };
+      }
+      if (res.status === 404) {
+        if (localMatch && typeof localMatch.entry !== 'string' && localMatch.entry.password === password) {
+          const resolvedName = localMatch.entry.employee_name || localMatch.key;
+          if (firebaseService.isEnabled()) {
+            await firebaseService.signInEmployee(localMatch.key, resolvedName, password).catch(() => null);
+          }
+          await fetch(`${this.baseUrl}/v1/auth/signin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              employee_id: localMatch.key,
+              employee_name: resolvedName,
+              password,
+              website,
+            }),
+          }).catch(() => null);
+          this.setActiveEmployeeId(localMatch.key);
+          return {
+            success: true,
+            employee_id: localMatch.key,
+            employee_name: resolvedName,
+            workspace_db: localMatch.entry.workspace_db || buildWorkspaceDbName(localMatch.key),
+            message: `Welcome ${resolvedName}`,
+          };
+        }
+        return { success: false, error: errData?.detail || 'New user, first sign in' };
       }
     } catch {
       // Backend offline, fallback to persistent local DB
     }
 
-    const localDb = this.getLocalDb();
-    const entry = localDb[empId];
+    const entry = localMatch?.entry;
     if (!entry) {
       return { success: false, error: 'New user, first sign in' };
     }
+    const resolvedId = localMatch?.key || empId;
     const storedPw = typeof entry === 'string' ? entry : entry.password;
-    const storedName = typeof entry === 'string' ? empId : entry.employee_name || empId;
+    const storedName = typeof entry === 'string' ? resolvedId : entry.employee_name || resolvedId;
     const workspaceDb =
-      typeof entry === 'string' ? buildWorkspaceDbName(empId) : entry.workspace_db || buildWorkspaceDbName(empId);
+      typeof entry === 'string'
+        ? buildWorkspaceDbName(resolvedId)
+        : entry.workspace_db || buildWorkspaceDbName(resolvedId);
 
     if (storedPw !== password) {
       return { success: false, error: 'Incorrect password for this Employee ID' };
     }
-    this.setActiveEmployeeId(empId);
+    this.setActiveEmployeeId(resolvedId);
     return {
       success: true,
-      employee_id: empId,
+      employee_id: resolvedId,
       employee_name: storedName,
       workspace_db: workspaceDb,
       message: `Welcome ${storedName}`,
@@ -278,8 +403,15 @@ class DataVantaApiClient {
   }
 
   async getMyWorks(): Promise<{ owner_employee_id: string; workspace_db: string; works: EmployeeWorkItem[] }> {
+    if (firebaseService.isEnabled() && this.activeEmployeeId && (await firebaseService.getIdToken())) {
+      try {
+        return await firebaseService.getMyWorks(this.activeEmployeeId);
+      } catch {
+        // Fallback to FastAPI backend if Firestore query fails
+      }
+    }
     const res = await fetch(`${this.baseUrl}/v1/workspace/works`, {
-      headers: this.getEmployeeHeaders(),
+      headers: await this.getEmployeeHeadersAsync(),
     });
     if (!res.ok) {
       const errJson = await res.json().catch(() => null);
@@ -291,10 +423,13 @@ class DataVantaApiClient {
   async getEmployeeWorks(
     ownerEmployeeId: string
   ): Promise<{ owner_employee_id: string; workspace_db: string; works: EmployeeWorkItem[] }> {
+    if (firebaseService.isEnabled() && (await firebaseService.getIdToken())) {
+      return await firebaseService.getEmployeeWorks(ownerEmployeeId);
+    }
     const res = await fetch(
       `${this.baseUrl}/v1/workspace/employee/${encodeURIComponent(ownerEmployeeId.trim())}/works`,
       {
-        headers: this.getEmployeeHeaders(),
+        headers: await this.getEmployeeHeadersAsync(),
       }
     );
     if (!res.ok) {
@@ -305,8 +440,15 @@ class DataVantaApiClient {
   }
 
   async getWorkspaceAccess(): Promise<WorkspaceAccessOverview> {
+    if (firebaseService.isEnabled() && this.activeEmployeeId && (await firebaseService.getIdToken())) {
+      try {
+        return await firebaseService.getWorkspaceAccess(this.activeEmployeeId);
+      } catch {
+        // Fallback to FastAPI backend
+      }
+    }
     const res = await fetch(`${this.baseUrl}/v1/workspace/access`, {
-      headers: this.getEmployeeHeaders(),
+      headers: await this.getEmployeeHeadersAsync(),
     });
     if (!res.ok) {
       const errJson = await res.json().catch(() => null);
@@ -316,9 +458,23 @@ class DataVantaApiClient {
   }
 
   async grantWorkspaceAccess(granteeEmployeeId: string, permission = 'use'): Promise<any> {
+    if (firebaseService.isEnabled() && this.activeEmployeeId && (await firebaseService.getIdToken())) {
+      const fbRes = await firebaseService.grantWorkspaceAccess(
+        this.activeEmployeeId,
+        granteeEmployeeId,
+        permission
+      );
+      // Sync local mirror
+      fetch(`${this.baseUrl}/v1/workspace/access/grant`, {
+        method: 'POST',
+        headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ grantee_employee_id: granteeEmployeeId.trim(), permission }),
+      }).catch(() => null);
+      return fbRes;
+    }
     const res = await fetch(`${this.baseUrl}/v1/workspace/access/grant`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders({ 'Content-Type': 'application/json' }),
+      headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ grantee_employee_id: granteeEmployeeId.trim(), permission }),
     });
     if (!res.ok) {
@@ -329,9 +485,21 @@ class DataVantaApiClient {
   }
 
   async revokeWorkspaceAccess(granteeEmployeeId: string): Promise<any> {
+    if (firebaseService.isEnabled() && this.activeEmployeeId && (await firebaseService.getIdToken())) {
+      const fbRes = await firebaseService.revokeWorkspaceAccess(
+        this.activeEmployeeId,
+        granteeEmployeeId
+      );
+      fetch(`${this.baseUrl}/v1/workspace/access/revoke`, {
+        method: 'POST',
+        headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ grantee_employee_id: granteeEmployeeId.trim() }),
+      }).catch(() => null);
+      return fbRes;
+    }
     const res = await fetch(`${this.baseUrl}/v1/workspace/access/revoke`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders({ 'Content-Type': 'application/json' }),
+      headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ grantee_employee_id: granteeEmployeeId.trim() }),
     });
     if (!res.ok) {
@@ -358,16 +526,17 @@ class DataVantaApiClient {
   async uploadFile(file: File): Promise<UploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
+    const headers = await this.getEmployeeHeadersAsync();
     let res = await fetch(`${this.baseUrl}/v1/uploads`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders(),
+      headers,
       body: formData,
     }).catch(() => null);
 
     if (!res && this.baseUrl) {
       res = await fetch('/v1/uploads', {
         method: 'POST',
-        headers: this.getEmployeeHeaders(),
+        headers,
         body: formData,
       }).catch(() => null);
     }
@@ -387,7 +556,7 @@ class DataVantaApiClient {
   async getDatasetProfile(fileId: string): Promise<any | null> {
     try {
       const res = await fetch(`${this.baseUrl}/v1/files/${encodeURIComponent(fileId)}/profile`, {
-        headers: this.getEmployeeHeaders(),
+        headers: await this.getEmployeeHeadersAsync(),
       });
       if (res.ok) {
         return await res.json();
@@ -401,7 +570,7 @@ class DataVantaApiClient {
   async planWorkflowFull(fileId: string, prompt: string): Promise<PlanWorkflowResult> {
     const res = await fetch(`${this.baseUrl}/v1/workflows/plan`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders({ 'Content-Type': 'application/json' }),
+      headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ file_id: fileId, prompt }),
     });
 
@@ -443,7 +612,7 @@ class DataVantaApiClient {
   ): Promise<boolean> {
     const res = await fetch(`${this.baseUrl}/v1/workflows/${encodeURIComponent(workflowId)}/approve`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders({ 'Content-Type': 'application/json' }),
+      headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         workflow_id: workflowId,
         content_hash: contentHash,
@@ -473,7 +642,7 @@ class DataVantaApiClient {
 
     const res = await fetch(`${this.baseUrl}/v1/jobs`, {
       method: 'POST',
-      headers: this.getEmployeeHeaders({ 'Content-Type': 'application/json' }),
+      headers: await this.getEmployeeHeadersAsync({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
 

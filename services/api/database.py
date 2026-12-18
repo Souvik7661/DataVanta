@@ -329,8 +329,9 @@ class DBConnection:
 
     @classmethod
     def get_employee_record(cls, employee_id: str) -> Optional[Dict[str, Any]]:
-        """Fetches an employee row from the Admin registry."""
+        """Fetches an employee row case-insensitively and keeps MySQL/SQLite in sync."""
         admin_db = _validate_db_name(ADMIN_DB)
+        mysql_row: Optional[Dict[str, Any]] = None
         mysql_conn = cls.get_mysql_connection(admin_db)
         if mysql_conn:
             try:
@@ -338,13 +339,13 @@ class DBConnection:
                     cur.execute(
                         """
                         SELECT employee_id, employee_name, password, workspace_db, role, created_at
-                        FROM employees WHERE employee_id = %s LIMIT 1;
+                        FROM employees WHERE LOWER(employee_id) = LOWER(%s) LIMIT 1;
                         """,
                         (employee_id,),
                     )
                     row = cur.fetchone()
                     if row:
-                        return {
+                        mysql_row = {
                             **dict(row),
                             "created_at": str(row.get("created_at") or ""),
                         }
@@ -353,15 +354,61 @@ class DBConnection:
             finally:
                 mysql_conn.close()
 
+        if mysql_row:
+            # Ensure local SQLite fallback stays mirrored
+            with cls._get_admin_sqlite() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO employees (employee_id, employee_name, password, workspace_db, role)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(employee_id) DO UPDATE SET
+                        employee_name = excluded.employee_name,
+                        password = excluded.password,
+                        workspace_db = excluded.workspace_db;
+                    """,
+                    (
+                        mysql_row["employee_id"],
+                        mysql_row["employee_name"],
+                        mysql_row["password"],
+                        mysql_row["workspace_db"],
+                        mysql_row.get("role", "employee"),
+                    ),
+                )
+            return mysql_row
+
         with cls._get_admin_sqlite() as conn:
             row = conn.execute(
                 """
                 SELECT employee_id, employee_name, password, workspace_db, role, created_at
-                FROM employees WHERE employee_id = ? LIMIT 1;
+                FROM employees WHERE LOWER(employee_id) = LOWER(?) LIMIT 1;
                 """,
                 (employee_id,),
             ).fetchone()
-            return dict(row) if row else None
+            sqlite_row = dict(row) if row else None
+
+        if sqlite_row:
+            # Mirror SQLite record into MySQL if MySQL just came back online
+            mysql_conn = cls.get_mysql_connection(admin_db)
+            if mysql_conn:
+                try:
+                    with mysql_conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            INSERT IGNORE INTO employees (employee_id, employee_name, password, workspace_db, role)
+                            VALUES (%s, %s, %s, %s, %s);
+                            """,
+                            (
+                                sqlite_row["employee_id"],
+                                sqlite_row["employee_name"],
+                                sqlite_row["password"],
+                                sqlite_row["workspace_db"],
+                                sqlite_row.get("role", "employee"),
+                            ),
+                        )
+                        mysql_conn.commit()
+                finally:
+                    mysql_conn.close()
+        return sqlite_row
 
     @classmethod
     def register_employee(

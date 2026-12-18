@@ -12,12 +12,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeProvider } from './components/ThemeContext';
 import { Sidebar } from './components/Sidebar';
 import { HeaderBar } from './components/HeaderBar';
-import { WelcomePopup } from './components/ui/WelcomePopup';
 import { Breadcrumbs } from './components/ui/Breadcrumbs';
 import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { LandingScreen } from './components/screens/LandingScreen';
+import { WelcomeSplashScreen } from './components/landing/WelcomeSplashScreen';
 import { SCREEN_PATHS, pathToScreen } from './utils/routing';
 import { usePageSeo } from './hooks/usePageSeo';
+import { firebaseService } from './lib/firebaseService';
 
 const AuthScreen = lazy(() =>
   import('./components/screens/AuthScreen').then((m) => ({ default: m.AuthScreen }))
@@ -75,14 +76,21 @@ export function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenView>(() =>
     typeof window !== 'undefined' ? pathToScreen(window.location.pathname) : 'landing'
   );
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? pathToScreen(window.location.pathname) === 'landing' : true
+  );
   const [cookieModalForced, setCookieModalForced] = useState<boolean>(false);
   const [employeeSession, setEmployeeSession] = useState<EmployeeSession | null>(() => {
     try {
-      const raw = sessionStorage.getItem('datavanta_current_session');
+      const raw =
+        localStorage.getItem('datavanta_current_session') ||
+        sessionStorage.getItem('datavanta_current_session');
       if (raw) {
         return JSON.parse(raw) as EmployeeSession;
       }
-      const legacyId = sessionStorage.getItem('datavanta_current_employee');
+      const legacyId =
+        localStorage.getItem('datavanta_current_employee') ||
+        sessionStorage.getItem('datavanta_current_employee');
       if (legacyId) {
         return {
           employeeId: legacyId,
@@ -95,7 +103,6 @@ export function App() {
       return null;
     }
   });
-  const [showWelcomePopup, setShowWelcomePopup] = useState<boolean>(false);
   const [currentFilename, setCurrentFilename] = useState<string | null>(null);
   const [currentFileId, setCurrentFileId] = useState<string | null>(null);
   const [currentRows, setCurrentRows] = useState<number>(0);
@@ -157,13 +164,20 @@ export function App() {
 
   useEffect(() => {
     apiClient.checkHealth().then(setBackendOnline);
-  }, []);
+    const unsub = firebaseService.subscribeAuth((fbUser) => {
+      if (fbUser && employeeSession?.employeeId) {
+        apiClient.setActiveEmployeeId(employeeSession.employeeId);
+      }
+    });
+    return () => unsub();
+  }, [employeeSession?.employeeId]);
 
   const handleAuthSuccess = (session: EmployeeSession) => {
     setEmployeeSession(session);
     apiClient.setActiveEmployeeId(session.employeeId);
-    setShowWelcomePopup(true);
     try {
+      localStorage.setItem('datavanta_current_session', JSON.stringify(session));
+      localStorage.setItem('datavanta_current_employee', session.employeeId);
       sessionStorage.setItem('datavanta_current_session', JSON.stringify(session));
       sessionStorage.setItem('datavanta_current_employee', session.employeeId);
     } catch {
@@ -173,9 +187,11 @@ export function App() {
 
   const handleLogout = () => {
     setEmployeeSession(null);
-    setShowWelcomePopup(false);
     apiClient.setActiveEmployeeId(null);
+    firebaseService.logout();
     try {
+      localStorage.removeItem('datavanta_current_session');
+      localStorage.removeItem('datavanta_current_employee');
       sessionStorage.removeItem('datavanta_current_session');
       sessionStorage.removeItem('datavanta_current_employee');
     } catch {
@@ -249,13 +265,15 @@ export function App() {
           Skip to main content
         </a>
 
-        <WelcomePopup
-          session={employeeSession}
-          open={showWelcomePopup}
-          onClose={() => setShowWelcomePopup(false)}
-        />
-
-        {isStandaloneLayout ? (
+        {showWelcomeSplash ? (
+          <AnimatePresence mode="wait">
+            <WelcomeSplashScreen
+              key="welcome-splash"
+              durationMs={2000}
+              onComplete={() => setShowWelcomeSplash(false)}
+            />
+          </AnimatePresence>
+        ) : isStandaloneLayout ? (
           <div className="flex-1 w-full flex flex-col">
             <Suspense fallback={<ScreenFallback />}>
               <AnimatePresence mode="wait">

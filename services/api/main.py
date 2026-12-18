@@ -85,8 +85,9 @@ IN_MEMORY_JOBS: Dict[str, Dict[str, Any]] = {}
 IN_MEMORY_ARTIFACTS: Dict[str, Dict[str, Any]] = {}
 
 from services.api.database import DBConnection
+from services.api.firebase_backend import FirebaseBackend
 
-# Initialize MySQL (URL: jdbc:mysql://localhost:3306/teacher) and fallback tables
+# Initialize admin and fallback tables
 DBConnection.init_tables()
 
 
@@ -146,9 +147,10 @@ def _require_employee_header(x_employee_id: Optional[str]) -> str:
     emp_id = (x_employee_id or "").strip()
     if not emp_id:
         raise HTTPException(status_code=401, detail="Missing X-Employee-ID header. Please log in first.")
-    if not DBConnection.get_employee_record(emp_id):
+    record = DBConnection.get_employee_record(emp_id)
+    if not record:
         raise HTTPException(status_code=404, detail="Employee not found in registry. Please sign in first.")
-    return emp_id
+    return record["employee_id"]
 
 
 @app.post("/v1/auth/signin", status_code=status.HTTP_201_CREATED)
@@ -189,10 +191,11 @@ def auth_login(req: LoginRequest, request: Request):
         raise HTTPException(status_code=404, detail="New user, first sign in")
 
     emp_name = record["employee_name"]
+    canonical_id = record["employee_id"]
     return {
         "status": "success",
         "message": f"Welcome {emp_name}",
-        "employee_id": emp_id,
+        "employee_id": canonical_id,
         "employee_name": emp_name,
         "workspace_db": record["workspace_db"],
     }
@@ -380,8 +383,9 @@ def parse_xlsx_stream(stream: io.BytesIO) -> pd.DataFrame:
 async def upload_dataset(
     file: UploadFile = File(...),
     x_employee_id: Optional[str] = Header(default=None, alias="X-Employee-ID"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ):
-    """Uploads and indexes an Excel (.xlsx, .xls) or CSV file inside the employee's personal DB."""
+    """Uploads and indexes an Excel (.xlsx, .xls) or CSV file inside the employee's Cloud Firestore & local DB."""
     file_id = f"file-{uuid.uuid4().hex[:8]}"
     content = await file.read()
 
@@ -422,6 +426,10 @@ async def upload_dataset(
     IN_MEMORY_PROFILES[file_id] = profile
 
     workspace_db = None
+    id_token = FirebaseBackend.extract_token(authorization)
+    fb_uid = FirebaseBackend.extract_uid_from_bearer(authorization)
+    raw_csv_preview = df.head(500).to_csv(index=False)
+
     if owner_id:
         workspace_db = DBConnection.save_employee_dataset(
             owner_employee_id=owner_id,
@@ -432,8 +440,26 @@ async def upload_dataset(
             column_count=len(df.columns),
             quality_score=float(profile["overall_quality_score"]),
             profile=profile,
-            raw_csv=df.head(500).to_csv(index=False),
+            raw_csv=raw_csv_preview,
         )
+        effective_ws = workspace_db or DBConnection.build_workspace_db_name(owner_id)
+        if fb_uid:
+            saved_fb = FirebaseBackend.save_dataset_record(
+                workspace_db=effective_ws,
+                owner_uid=fb_uid,
+                owner_employee_id=owner_id,
+                file_id=file_id,
+                filename=filename,
+                file_size=file_size_str,
+                row_count=len(df),
+                column_count=len(df.columns),
+                quality_score=float(profile["overall_quality_score"]),
+                profile=profile,
+                raw_csv=raw_csv_preview,
+                id_token=id_token,
+            )
+            if saved_fb:
+                workspace_db = effective_ws
 
     return {
         "file_id": file_id,
@@ -545,8 +571,9 @@ def approve_workflow(
 def create_job(
     req: JobCreateRequest,
     x_employee_id: Optional[str] = Header(default=None, alias="X-Employee-ID"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ):
-    """Dispatches deterministic execution job and persists the work into the employee's personal DB."""
+    """Dispatches deterministic execution job and persists the work into Cloud Firestore & personal DB."""
     wf = IN_MEMORY_WORKFLOWS.get(req.workflow_id)
     if not wf:
         raise HTTPException(
@@ -611,11 +638,15 @@ def create_job(
     }
 
     workspace_db = None
+    id_token = FirebaseBackend.extract_token(authorization)
+    fb_uid = FirebaseBackend.extract_uid_from_bearer(authorization)
+
     if owner_id:
         kr = result.get("key_results", {})
+        work_id = f"work-{uuid.uuid4().hex[:8]}"
         workspace_db = DBConnection.save_employee_work(
             owner_employee_id=owner_id,
-            work_id=f"work-{uuid.uuid4().hex[:8]}",
+            work_id=work_id,
             title=wf.get("title") or file_record["filename"],
             file_id=resolved_id or req.file_id,
             filename=file_record["filename"],
@@ -631,6 +662,31 @@ def create_job(
             summary_preview=result.get("summary_preview_rows", []),
             artifacts=clean_artifacts,
         )
+        effective_ws = workspace_db or DBConnection.build_workspace_db_name(owner_id)
+        if fb_uid:
+            saved_fb = FirebaseBackend.save_work_record(
+                workspace_db=effective_ws,
+                owner_uid=fb_uid,
+                owner_employee_id=owner_id,
+                work_id=work_id,
+                title=wf.get("title") or file_record["filename"],
+                file_id=resolved_id or req.file_id,
+                filename=file_record["filename"],
+                workflow_id=req.workflow_id,
+                job_id=job_id,
+                prompt=wf.get("user_intent", ""),
+                status=result["status"],
+                row_count=int(kr.get("final_row_count", len(df))),
+                column_count=len(df.columns),
+                quality_score=float(kr.get("data_quality_score", 100.0)),
+                key_results=kr,
+                cleaned_preview=result.get("cleaned_preview_rows", []),
+                summary_preview=result.get("summary_preview_rows", []),
+                artifacts=clean_artifacts,
+                id_token=id_token,
+            )
+            if saved_fb:
+                workspace_db = effective_ws
         job_record["workspace_db"] = workspace_db
 
     IN_MEMORY_JOBS[job_id] = job_record
