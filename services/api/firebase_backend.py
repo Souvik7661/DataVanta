@@ -198,12 +198,12 @@ class FirebaseBackend:
 
     @classmethod
     def list_admin_employees(cls) -> Optional[List[Dict[str, Any]]]:
-        """Lists employees from Cloud Firestore `admin_employees` when Admin SDK ADC is configured."""
+        """Lists employees from Cloud Firestore `employees` when Admin SDK ADC is configured."""
         client = _ensure_admin_sdk()
         if client is None:
             return None
         try:
-            docs = client.collection("admin_employees").stream()
+            docs = client.collection("employees").stream()
             rows: List[Dict[str, Any]] = []
             for snap in docs:
                 data = snap.to_dict() or {}
@@ -261,7 +261,7 @@ class FirebaseBackend:
         raw_csv: str,
         id_token: Optional[str] = None,
     ) -> bool:
-        """Persists an uploaded dataset into `workspaces/{workspace_db}/datasets/{file_id}`."""
+        """Persists an uploaded dataset into `workspaces/{workspace_db}/files/{file_id}`."""
         if not owner_uid:
             return False
         cls.ensure_workspace_root(workspace_db, owner_uid, owner_employee_id, id_token=id_token)
@@ -279,7 +279,7 @@ class FirebaseBackend:
             "raw_csv": raw_csv[:400000],
             "created_at": now_iso,
         }
-        return cls.write_document(f"workspaces/{workspace_db}/datasets", file_id, payload, id_token=id_token)
+        return cls.write_document(f"workspaces/{workspace_db}/files", file_id, payload, id_token=id_token)
 
     @classmethod
     def save_work_record(

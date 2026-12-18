@@ -72,7 +72,7 @@ export const AdminRegistryModal: React.FC<AdminRegistryModalProps> = ({ open, on
                   Admin-Only Employee Database
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Separate registry database (<code>datavanta_admin.employees</code>) restricted exclusively to Admins.
+                  Separate registry database (<code>admin_db.employees</code>) restricted exclusively to Admins.
                 </p>
               </div>
             </div>

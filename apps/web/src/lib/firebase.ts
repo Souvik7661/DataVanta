@@ -48,7 +48,7 @@ export function buildWorkspaceDbName(employeeId: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  return `emp_work_${(slug || 'user').slice(0, 48)}`;
+  return `emp_${(slug || 'user').slice(0, 52)}`;
 }
 
 export { firebaseApp, firebaseAuth, firestoreDb };

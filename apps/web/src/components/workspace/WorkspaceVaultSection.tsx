@@ -132,7 +132,7 @@ export const WorkspaceVaultSection: React.FC<WorkspaceVaultSectionProps> = ({
                 <h2 className="text-base font-bold text-white">My Isolated Workspace Database</h2>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Database: <code className="text-emerald-300 font-bold">{resolvedDb || 'emp_work_...'}</code> • Zero clash with other employees
+                Database: <code className="text-emerald-300 font-bold">{resolvedDb || 'emp_...'}</code> • Zero clash with other employees
               </p>
             </div>
             <div className="flex items-center gap-2">

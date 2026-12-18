@@ -7,77 +7,74 @@ service cloud.firestore {
     // Assumed Data Model
     // ===============================================================
     //
-    // This security rules file assumes the following Cloud Firestore
-    // data structures (Standard edition) for DataVanta:
-    //
     // 1. Collection: admins/{uid}
     //    Document ID: Firebase Auth UID
     //    Access: Self-read only; client writes denied (Admin SDK / Console only).
     //
-    // 2. Collection: admin_employees/{employeeKey}
+    // 2. Collection: employees/{employeeKey}
     //    Document ID: lowercase employee_id
     //    Fields:
     //      - employee_id: string (required, 2..64 chars)
     //      - employee_name: string (required, 2..150 chars)
-    //      - workspace_db: string (required, matches ^emp_work_[a-z0-9_]{1,52}$, immutable for non-admin)
-    //      - uid: string (required, 1..128 chars, owner Firebase Auth UID, immutable for non-admin)
-    //      - role: string (required, 'employee' or 'admin'; non-admin create must be 'employee', immutable on non-admin update)
-    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //      - workspace_db: string (required, matches ^emp_[a-z0-9_]{1,56}$, immutable for non-admin)
+    //      - uid: string (required, 1..128 chars, immutable for non-admin)
+    //      - role: string (required, 'employee' or 'admin', immutable for non-admin)
+    //      - created_at: timestamp or date string (required, immutable on update)
     //
-    // 3. Collection: employee_lookup/{employeeKey}
+    // 3. Collection: lookup/{employeeKey}
     //    Document ID: lowercase employee_id
-    //    Fields (non-sensitive directory lookup; no PII such as email/password):
+    //    Fields (non-PII directory lookup):
     //      - employee_id: string (required, 2..64 chars)
     //      - employee_name: string (required, 2..150 chars)
-    //      - workspace_db: string (required, matches ^emp_work_[a-z0-9_]{1,52}$, immutable for non-admin)
-    //      - uid: string (required, 1..128 chars, owner Firebase Auth UID, immutable for non-admin)
+    //      - workspace_db: string (required, matches ^emp_[a-z0-9_]{1,56}$, immutable for non-admin)
+    //      - uid: string (required, 1..128 chars, immutable for non-admin)
     //
     // 4. Collection: workspaces/{workspaceId}
-    //    Document ID: workspace_db name (e.g., emp_work_emp101)
+    //    Document ID: emp_<id> (matches ^emp_[a-z0-9_]{1,56}$)
     //    Fields:
     //      - owner_uid: string (required, 1..128 chars, immutable for non-admin)
     //      - owner_employee_id: string (required, 2..64 chars)
     //      - owner_name: string (required, 2..150 chars)
-    //      - workspace_db: string (required, == workspaceId, matches ^emp_work_[a-z0-9_]{1,52}$, immutable)
-    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //      - workspace_db: string (required, == workspaceId, matches ^emp_[a-z0-9_]{1,56}$, immutable for non-admin)
+    //      - created_at: timestamp or date string (required, immutable on update)
     //
-    // 5. Subcollection: workspaces/{workspaceId}/access_grants/{granteeUid}
+    // 5. Subcollection: workspaces/{workspaceId}/access/{granteeUid}
     //    Document ID: grantee Firebase Auth UID
     //    Fields:
     //      - grantee_uid: string (required, == granteeUid, 1..128 chars, immutable)
     //      - grantee_employee_id: string (required, 2..64 chars)
     //      - owner_uid: string (required, 1..128 chars, immutable)
     //      - owner_employee_id: string (required, 2..64 chars)
-    //      - workspace_db: string (required, == workspaceId, immutable)
+    //      - workspace_db: string (required, == workspaceId, matches ^emp_[a-z0-9_]{1,56}$, immutable)
     //      - permission: string (required, 'use' or 'read')
     //      - granted_by: string (required, 2..64 chars)
     //      - is_active: bool (required)
-    //      - granted_at: timestamp or ISO/SQL datetime string (required)
-    //      - revoked_at: timestamp, ISO/SQL datetime string, or null (optional)
-    //    Also supports collectionGroup('access_grants') reads filtered by grantee_uid / owner_uid / admin.
+    //      - granted_at: timestamp or date string (required)
+    //      - revoked_at: timestamp, date string, or null (optional)
+    //    Also supports collectionGroup('access') reads for grantee / owner / admin.
     //
-    // 6. Subcollection: workspaces/{workspaceId}/datasets/{fileId}
+    // 6. Subcollection: workspaces/{workspaceId}/files/{fileId}
     //    Document ID: file_id
     //    Fields:
-    //      - file_id: string (required, 1..64 chars, immutable on update)
+    //      - file_id: string (required, 1..64 chars, immutable)
     //      - owner_uid: string (required, 1..128 chars, immutable)
     //      - owner_employee_id: string (required, 2..64 chars)
     //      - filename: string (required, 1..255 chars)
     //      - file_size: string (required, 1..32 chars)
-    //      - row_count: number (required, >= 0 && <= 100000000)
-    //      - column_count: number (required, >= 0 && <= 10000)
+    //      - row_count: number (required, 0..100000000)
+    //      - column_count: number (required, 0..10000)
     //      - quality_score: number (required, 0..100)
     //      - profile_json: string or null (optional, <= 200000 chars)
     //      - raw_csv: string or null (optional, <= 750000 chars)
-    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
+    //      - created_at: timestamp or date string (required, immutable)
     //
     // 7. Subcollection: workspaces/{workspaceId}/works/{workId}
     //    Document ID: work_id
     //    Fields:
-    //      - work_id: string (required, 1..64 chars, immutable on update)
+    //      - work_id: string (required, 1..64 chars, immutable)
     //      - owner_uid: string (required, 1..128 chars, immutable)
     //      - owner_employee_id: string (required, 2..64 chars)
-    //      - workspace_db: string (required, == workspaceId, immutable)
+    //      - workspace_db: string (required, == workspaceId, matches ^emp_[a-z0-9_]{1,56}$, immutable)
     //      - title: string (required, 1..255 chars)
     //      - file_id: string (required, 1..64 chars)
     //      - filename: string (required, 1..255 chars)
@@ -85,15 +82,15 @@ service cloud.firestore {
     //      - job_id: string or null (optional, <= 64 chars)
     //      - prompt: string or null (optional, <= 10000 chars)
     //      - status: string (required, 1..40 chars)
-    //      - row_count: number (required, >= 0 && <= 100000000)
-    //      - column_count: number (required, >= 0 && <= 10000)
+    //      - row_count: number (required, 0..100000000)
+    //      - column_count: number (required, 0..10000)
     //      - quality_score: number (required, 0..100)
     //      - key_results_json: string or null (optional, <= 100000 chars)
     //      - cleaned_preview_json: string or null (optional, <= 300000 chars)
     //      - summary_preview_json: string or null (optional, <= 300000 chars)
     //      - artifacts_json: string or null (optional, <= 100000 chars)
-    //      - created_at: timestamp or ISO/SQL datetime string (required, immutable on update)
-    //      - updated_at: timestamp, ISO/SQL datetime string, or null (optional)
+    //      - created_at: timestamp or date string (required, immutable)
+    //      - updated_at: timestamp, date string, or null (optional)
     //
     // ===============================================================
 
@@ -138,8 +135,8 @@ service cloud.firestore {
     function hasWorkspaceGrant(wsId) {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/workspaces/$(wsId)) &&
-        exists(/databases/$(database)/documents/workspaces/$(wsId)/access_grants/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/workspaces/$(wsId)/access_grants/$(request.auth.uid)).data.is_active == true;
+        exists(/databases/$(database)/documents/workspaces/$(wsId)/access/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspaces/$(wsId)/access/$(request.auth.uid)).data.is_active == true;
     }
 
     function hasRequiredFields(fields) {
@@ -163,7 +160,7 @@ service cloud.firestore {
     }
 
     function isValidWorkspaceDbName(val) {
-      return val is string && val.matches("^emp_work_[a-z0-9_]{1,52}$");
+      return val is string && val.matches("^emp_[a-z0-9_]{1,56}$");
     }
 
     function isValidOptionalNullableString(field, minLen, maxLen) {
@@ -198,7 +195,7 @@ service cloud.firestore {
     // Domain Validators (Used in BOTH create and update)
     // ===============================================================
 
-    function isValidAdminEmployee(data) {
+    function isValidEmployeeDoc(data) {
       return hasOnlyAllowedFields([
           'employee_id', 'employee_name', 'workspace_db', 'uid', 'role', 'created_at'
         ]) &&
@@ -213,7 +210,7 @@ service cloud.firestore {
         isValidTimestampOrDateString(data.created_at);
     }
 
-    function isValidEmployeeLookup(data) {
+    function isValidLookupDoc(data) {
       return hasOnlyAllowedFields([
           'employee_id', 'employee_name', 'workspace_db', 'uid'
         ]) &&
@@ -241,7 +238,7 @@ service cloud.firestore {
         isValidTimestampOrDateString(data.created_at);
     }
 
-    function isValidAccessGrant(data, workspaceId, granteeUid) {
+    function isValidAccess(data, workspaceId, granteeUid) {
       return hasOnlyAllowedFields([
           'grantee_uid', 'grantee_employee_id', 'owner_uid', 'owner_employee_id',
           'workspace_db', 'permission', 'granted_by', 'is_active', 'granted_at', 'revoked_at'
@@ -255,7 +252,7 @@ service cloud.firestore {
         isValidString(data.grantee_employee_id, 2, 64) &&
         isValidUid(data.owner_uid) &&
         isValidString(data.owner_employee_id, 2, 64) &&
-        data.workspace_db is string &&
+        isValidWorkspaceDbName(data.workspace_db) &&
         data.workspace_db == workspaceId &&
         data.permission in ['use', 'read'] &&
         isValidString(data.granted_by, 2, 64) &&
@@ -264,7 +261,7 @@ service cloud.firestore {
         isValidOptionalNullableTimestampOrDateString('revoked_at');
     }
 
-    function isValidDataset(data) {
+    function isValidFile(data) {
       return hasOnlyAllowedFields([
           'file_id', 'owner_uid', 'owner_employee_id', 'filename', 'file_size',
           'row_count', 'column_count', 'quality_score', 'profile_json', 'raw_csv', 'created_at'
@@ -302,7 +299,7 @@ service cloud.firestore {
         isValidString(data.work_id, 1, 64) &&
         isValidUid(data.owner_uid) &&
         isValidString(data.owner_employee_id, 2, 64) &&
-        data.workspace_db is string &&
+        isValidWorkspaceDbName(data.workspace_db) &&
         data.workspace_db == workspaceId &&
         isValidString(data.title, 1, 255) &&
         isValidString(data.file_id, 1, 64) &&
@@ -332,17 +329,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 2. Admin-managed employee directory
-    match /admin_employees/{employeeKey} {
+    // 2. Employee directory
+    match /employees/{employeeKey} {
       allow get: if isAuthenticated() && (isDocOwner() || isAdmin());
       allow list: if isAdmin();
       allow create: if isAuthenticated() &&
-        isValidAdminEmployee(request.resource.data) &&
+        isValidEmployeeDoc(request.resource.data) &&
         uidUnchanged() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.role == 'employee';
       allow update: if isAuthenticated() &&
-        isValidAdminEmployee(request.resource.data) &&
+        isValidEmployeeDoc(request.resource.data) &&
         areImmutableFieldsUnchanged(['created_at']) &&
         (
           (isDocOwner() &&
@@ -354,15 +351,14 @@ service cloud.firestore {
     }
 
     // 3. Employee lookup directory (non-PII mapping: employeeKey -> uid & workspace_db)
-    match /employee_lookup/{employeeKey} {
+    match /lookup/{employeeKey} {
       allow get: if isAuthenticated();
       allow list: if isAdmin();
       allow create: if isAuthenticated() &&
-        isValidEmployeeLookup(request.resource.data) &&
-        uidUnchanged() &&
-        request.resource.data.uid == request.auth.uid;
+        isValidLookupDoc(request.resource.data) &&
+        ((uidUnchanged() && request.resource.data.uid == request.auth.uid) || isAdmin());
       allow update: if isAuthenticated() &&
-        isValidEmployeeLookup(request.resource.data) &&
+        isValidLookupDoc(request.resource.data) &&
         (
           (isDocOwner() &&
            uidNotModified() &&
@@ -392,30 +388,30 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       // 5. Workspace access grants subcollection
-      match /access_grants/{granteeUid} {
+      match /access/{granteeUid} {
         allow read: if isWorkspaceOwner(workspaceId) ||
           isOwner(granteeUid) ||
           isAdmin();
         allow create: if isWorkspaceOwner(workspaceId) &&
-          isValidAccessGrant(request.resource.data, workspaceId, granteeUid) &&
+          isValidAccess(request.resource.data, workspaceId, granteeUid) &&
           request.resource.data.owner_uid == request.auth.uid;
         allow update: if isWorkspaceOwner(workspaceId) &&
-          isValidAccessGrant(request.resource.data, workspaceId, granteeUid) &&
+          isValidAccess(request.resource.data, workspaceId, granteeUid) &&
           request.resource.data.owner_uid == request.auth.uid &&
           areImmutableFieldsUnchanged(['grantee_uid', 'owner_uid', 'workspace_db']);
         allow delete: if isWorkspaceOwner(workspaceId) || isAdmin();
       }
 
-      // 6. Workspace datasets subcollection
-      match /datasets/{fileId} {
+      // 6. Workspace files subcollection
+      match /files/{fileId} {
         allow read: if isWorkspaceOwner(workspaceId) ||
           hasWorkspaceGrant(workspaceId) ||
           isAdmin();
         allow create: if isWorkspaceOwner(workspaceId) &&
-          isValidDataset(request.resource.data) &&
+          isValidFile(request.resource.data) &&
           request.resource.data.owner_uid == request.auth.uid;
         allow update: if isWorkspaceOwner(workspaceId) &&
-          isValidDataset(request.resource.data) &&
+          isValidFile(request.resource.data) &&
           areImmutableFieldsUnchanged(['file_id', 'owner_uid', 'created_at']);
         allow delete: if isWorkspaceOwner(workspaceId) || isAdmin();
       }
@@ -436,8 +432,8 @@ service cloud.firestore {
     }
 
     // Collection group query support for finding workspaces shared with the current user:
-    // collectionGroup('access_grants').where('grantee_uid', '==', uid).where('is_active', '==', true)
-    match /{path=**}/access_grants/{granteeUid} {
+    // collectionGroup('access').where('grantee_uid', '==', uid).where('is_active', '==', true)
+    match /{path=**}/access/{granteeUid} {
       allow read: if isAuthenticated() &&
         (resource.data.grantee_uid == request.auth.uid ||
          resource.data.owner_uid == request.auth.uid ||

@@ -14,7 +14,7 @@ interface LegalScreenProps {
 const PRIVACY_SECTIONS = [
   {
     heading: '1. Information We Collect',
-    body: 'When an employee registers on DataVanta, we store their Full Name, Employee ID, password, and assigned workspace database identifier inside the restricted admin directory (`datavanta_admin`). Uploaded spreadsheets, transformation pipelines, and generated artifacts are stored exclusively inside that employee’s dedicated personal database (`emp_work_<id>`).',
+    body: 'When an employee registers on DataVanta, we store their Full Name, Employee ID, password, and assigned workspace database identifier inside the restricted admin directory (`admin_db`). Uploaded spreadsheets, transformation pipelines, and generated artifacts are stored exclusively inside that employee’s dedicated personal database (`emp_<id>`).',
   },
   {
     heading: '2. Database Isolation & Access Grants',
@@ -37,7 +37,7 @@ const TERMS_SECTIONS = [
   },
   {
     heading: '2. Data Ownership & Sharing Responsibilities',
-    body: 'You retain full responsibility for datasets uploaded into your personal database (`emp_work_<id>`). Granting workspace access to a colleague authorizes them to view and reuse works stored in your workspace until you revoke their permission.',
+    body: 'You retain full responsibility for datasets uploaded into your personal database (`emp_<id>`). Granting workspace access to a colleague authorizes them to view and reuse works stored in your workspace until you revoke their permission.',
   },
   {
     heading: '3. Deterministic Execution & Formula Safety',
@@ -45,7 +45,7 @@ const TERMS_SECTIONS = [
   },
   {
     heading: '4. Service Availability & Acceptable Conduct',
-    body: 'Automated scraping, credential stuffing, spam form submissions, and unauthorized attempts to bypass workspace isolation or query `datavanta_admin` without Administrator authorization are strictly prohibited.',
+    body: 'Automated scraping, credential stuffing, spam form submissions, and unauthorized attempts to bypass workspace isolation or query `admin_db` without Administrator authorization are strictly prohibited.',
   },
 ];
 

@@ -1,7 +1,7 @@
 {
   "indexes": [
     {
-      "collectionGroup": "access_grants",
+      "collectionGroup": "access",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
         {

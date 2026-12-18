@@ -81,7 +81,7 @@ export function useAuthForm({ initialMode = 'login', onSuccess }: UseAuthFormOpt
 
     if (result.success) {
       const resolvedName = result.employee_name || empName || empId;
-      const resolvedDb = result.workspace_db || `emp_work_${empId.toLowerCase()}`;
+      const resolvedDb = result.workspace_db || `emp_${empId.toLowerCase()}`;
       trackEvent(mode === 'signin' ? 'auth_signin' : 'auth_login', 'auth');
       setSuccessMsg(
         mode === 'signin'

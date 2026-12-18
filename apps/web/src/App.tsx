@@ -95,7 +95,7 @@ export function App() {
         return {
           employeeId: legacyId,
           employeeName: legacyId,
-          workspaceDb: `emp_work_${legacyId.toLowerCase()}`,
+          workspaceDb: `emp_${legacyId.toLowerCase()}`,
         };
       }
       return null;

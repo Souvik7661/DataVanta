@@ -180,7 +180,7 @@ class TestDataVantaAPI(unittest.TestCase):
         self.assertEqual(signin_data["status"], "success")
         self.assertEqual(signin_data["employee_name"], "XYZ")
         self.assertEqual(signin_data["message"], "Welcome XYZ")
-        self.assertEqual(signin_data["workspace_db"], "emp_work_emp_test_1001")
+        self.assertEqual(signin_data["workspace_db"], "emp_emp_test_1001")
 
         # 3. Duplicate registration for same employee ID returns 409 conflict
         dup_resp = self.client.post(
@@ -211,7 +211,7 @@ class TestDataVantaAPI(unittest.TestCase):
         )
         self.assertEqual(bad_pw_resp.status_code, 401)
 
-        # 6. Upload & execute a work as EMP-TEST-1001 -> saved in emp_work_emp_test_1001
+        # 6. Upload & execute a work as EMP-TEST-1001 -> saved in emp_emp_test_1001
         csv_bytes = b"region,amount\nNorth,100\nSouth,200\n"
         up_resp = self.client.post(
             "/v1/uploads",
@@ -299,7 +299,7 @@ class TestDataVantaAPI(unittest.TestCase):
         )
         self.assertEqual(admin_resp.status_code, 200)
         admin_data = admin_resp.json()
-        self.assertEqual(admin_data["admin_database"], "datavanta_admin")
+        self.assertEqual(admin_data["admin_database"], "admin_db")
         emp_ids = {e["employee_id"] for e in admin_data["employees"]}
         self.assertIn("EMP-TEST-1001", emp_ids)
         self.assertIn("EMP-TEST-1002", emp_ids)
@@ -309,7 +309,7 @@ class TestDataVantaAPI(unittest.TestCase):
             with DBConnection._get_admin_sqlite() as conn:
                 conn.execute("DELETE FROM employees WHERE employee_id = ?;", (emp_id,))
                 conn.commit()
-        for db_name in ("emp_work_emp_test_1001", "emp_work_emp_test_1002"):
+        for db_name in ("emp_emp_test_1001", "emp_emp_test_1002"):
             db_file = EMPLOYEE_DBS_DIR / f"{db_name}.db"
             if db_file.exists():
                 db_file.unlink()
@@ -318,7 +318,7 @@ class TestDataVantaAPI(unittest.TestCase):
                 try:
                     with mysql_conn.cursor() as cur:
                         cur.execute(f"DROP DATABASE IF EXISTS `{db_name}`;")
-                        cur.execute("DELETE FROM datavanta_admin.employees WHERE employee_id LIKE 'EMP-TEST%';")
+                        cur.execute("DELETE FROM admin_db.employees WHERE employee_id LIKE 'EMP-TEST%';")
                         mysql_conn.commit()
                 finally:
                     mysql_conn.close()

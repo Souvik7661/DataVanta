@@ -1,18 +1,18 @@
 """Multi-Database Connection & Isolation Manager for DataVanta Enterprise.
 
 Architecture:
-1. Separate Admin-only Registry Database (`datavanta_admin` in MySQL /
-   `datavanta_admin.db` in SQLite fallback):
-   - Stores total employees count, employee_id, employee_name, password, and
-     each employee's dedicated personal workspace database name.
+1. Separate Admin-only Registry Database (`admin_db` in MySQL /
+   `admin_db.db` in SQLite fallback):
+   - Table `employees`: stores `employee_id`, `employee_name`, `password`,
+     `workspace_db`, `role`, `created_at`.
+   - View `total`: instant count (`SELECT * FROM total;`).
    - Accessible exclusively by the Admin.
-2. Dedicated Per-Employee Workspace Databases (`emp_work_<id>` in MySQL /
-   `employee_dbs/emp_work_<id>.db` in SQLite fallback):
+2. Dedicated Per-Employee Workspace Databases (`emp_<id>` in MySQL /
+   `employee_dbs/emp_<id>.db` in SQLite fallback):
    - Created automatically when an employee signs in (registers).
-   - Stores all datasets, executed works/outputs, and explicit cross-employee
-     access grants (`access_grants`) isolated from all other employees.
+   - Tables `files`, `works`, and `access` isolated from all other employees.
    - Another employee cannot fetch/use an employee's works unless the owner
-     explicitly grants access in their personal `access_grants` table.
+     explicitly grants access in their personal `access` table.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ MYSQL_HOST = os.getenv("DB_HOST", "127.0.0.1")
 MYSQL_PORT = int(os.getenv("DB_PORT", "3306"))
 MYSQL_USER = os.getenv("DB_USER", "root")
 MYSQL_PASSWORD = os.getenv("DB_PASSWORD", "Souvik@743128")
-ADMIN_DB = os.getenv("ADMIN_DB_NAME", "datavanta_admin")
+ADMIN_DB = os.getenv("ADMIN_DB_NAME", "admin_db")
 
 # Admin Credentials (for API / Admin Portal verification)
 ADMIN_ID = os.getenv("DATAVANTA_ADMIN_ID", "ADMIN")
@@ -46,7 +46,8 @@ ADMIN_PASSWORD = os.getenv("DATAVANTA_ADMIN_PASSWORD", "Admin@123")
 
 _DEFAULT_SQLITE_DIR = Path("/tmp/datavanta_db") if os.getenv("VERCEL") else Path(__file__).resolve().parent
 _BASE_DIR = Path(os.getenv("SQLITE_DATA_DIR", str(_DEFAULT_SQLITE_DIR)))
-ADMIN_SQLITE_PATH = _BASE_DIR / "datavanta_admin.db"
+ADMIN_SQLITE_PATH = _BASE_DIR / "admin_db.db"
+LEGACY_ADMIN_SQLITE_PATH = _BASE_DIR / "datavanta_admin.db"
 EMPLOYEE_DBS_DIR = _BASE_DIR / "employee_dbs"
 
 _VALID_DB_RE = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
@@ -131,7 +132,7 @@ class DBConnection:
                     )
                     cur.execute(
                         """
-                        CREATE OR REPLACE VIEW total_employees_summary AS
+                        CREATE OR REPLACE VIEW total AS
                         SELECT COUNT(*) AS total_employees,
                                MAX(created_at) AS latest_registered_at
                         FROM employees;
@@ -157,7 +158,7 @@ class DBConnection:
             )
             conn.execute(
                 """
-                CREATE VIEW IF NOT EXISTS total_employees_summary AS
+                CREATE VIEW IF NOT EXISTS total AS
                 SELECT COUNT(*) AS total_employees,
                        MAX(created_at) AS latest_registered_at
                 FROM employees;
@@ -165,19 +166,154 @@ class DBConnection:
             )
             conn.commit()
 
+        cls._migrate_legacy_databases()
+
+    @classmethod
+    def _migrate_legacy_databases(cls) -> None:
+        """One-time migration from legacy `datavanta_admin`/`emp_work_*` to `admin_db`/`emp_*`."""
+        admin_db = _validate_db_name(ADMIN_DB)
+        legacy_rows: List[Dict[str, Any]] = []
+
+        # Collect from legacy SQLite `datavanta_admin.db`
+        if LEGACY_ADMIN_SQLITE_PATH.exists():
+            try:
+                with cls._get_sqlite_conn(LEGACY_ADMIN_SQLITE_PATH) as lconn:
+                    tbl = lconn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='employees';"
+                    ).fetchone()
+                    if tbl:
+                        legacy_rows = [
+                            dict(r)
+                            for r in lconn.execute(
+                                "SELECT employee_id, employee_name, password, workspace_db, role, created_at FROM employees;"
+                            ).fetchall()
+                        ]
+            except Exception:
+                legacy_rows = []
+
+        # Collect from legacy MySQL `datavanta_admin`
+        mysql_conn = cls.get_mysql_connection()
+        if mysql_conn:
+            try:
+                with mysql_conn.cursor() as cur:
+                    cur.execute("SHOW DATABASES LIKE 'datavanta_admin';")
+                    if cur.fetchone():
+                        cur.execute("USE `datavanta_admin`;")
+                        cur.execute("SHOW TABLES LIKE 'employees';")
+                        if cur.fetchone():
+                            cur.execute(
+                                "SELECT employee_id, employee_name, password, workspace_db, role, created_at FROM employees;"
+                            )
+                            mysql_rows = [
+                                {**dict(r), "created_at": str(r.get("created_at") or "")}
+                                for r in cur.fetchall()
+                            ]
+                            known_ids = {r["employee_id"].lower() for r in legacy_rows}
+                            for r in mysql_rows:
+                                if r["employee_id"].lower() not in known_ids:
+                                    legacy_rows.append(r)
+            except Exception:
+                pass
+            finally:
+                mysql_conn.close()
+
+        for row in legacy_rows:
+            emp_id = row["employee_id"]
+            old_ws = row["workspace_db"]
+            new_ws = (
+                f"emp_{old_ws[len('emp_work_'):]}"
+                if old_ws.startswith("emp_work_")
+                else old_ws
+            )
+            new_ws = _validate_db_name(new_ws)
+
+            with cls._get_admin_sqlite() as aconn:
+                exists = aconn.execute(
+                    "SELECT 1 FROM employees WHERE LOWER(employee_id) = LOWER(?) LIMIT 1;",
+                    (emp_id,),
+                ).fetchone()
+                if not exists:
+                    aconn.execute(
+                        """
+                        INSERT INTO employees (employee_id, employee_name, password, workspace_db, role, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?);
+                        """,
+                        (
+                            emp_id,
+                            row["employee_name"],
+                            row["password"],
+                            new_ws,
+                            row.get("role") or "employee",
+                            row.get("created_at") or "",
+                        ),
+                    )
+                    aconn.commit()
+
+            mconn = cls.get_mysql_connection(admin_db)
+            if mconn:
+                try:
+                    with mconn.cursor() as cur:
+                        cur.execute(
+                            "SELECT 1 FROM employees WHERE LOWER(employee_id) = LOWER(%s) LIMIT 1;",
+                            (emp_id,),
+                        )
+                        if not cur.fetchone():
+                            cur.execute(
+                                """
+                                INSERT INTO employees (employee_id, employee_name, password, workspace_db, role)
+                                VALUES (%s, %s, %s, %s, %s);
+                                """,
+                                (
+                                    emp_id,
+                                    row["employee_name"],
+                                    row["password"],
+                                    new_ws,
+                                    row.get("role") or "employee",
+                                ),
+                            )
+                            mconn.commit()
+                finally:
+                    mconn.close()
+
+            cls.provision_employee_database(new_ws)
+
+            # Copy datasets/works/access_grants from legacy SQLite workspace file if present
+            old_sqlite_ws = EMPLOYEE_DBS_DIR / f"{old_ws}.db"
+            if old_ws != new_ws and old_sqlite_ws.exists():
+                try:
+                    with cls._get_sqlite_conn(old_sqlite_ws) as oconn, cls._get_employee_sqlite(new_ws) as nconn:
+                        for old_tbl, new_tbl in (("datasets", "files"), ("works", "works"), ("access_grants", "access")):
+                            has_tbl = oconn.execute(
+                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?;", (old_tbl,)
+                            ).fetchone()
+                            if not has_tbl:
+                                continue
+                            rows_to_copy = oconn.execute(f'SELECT * FROM "{old_tbl}";').fetchall()
+                            for r in rows_to_copy:
+                                cols = list(r.keys())
+                                placeholders = ", ".join(["?"] * len(cols))
+                                col_list = ", ".join(cols)
+                                nconn.execute(
+                                    f'INSERT OR IGNORE INTO "{new_tbl}" ({col_list}) VALUES ({placeholders});',
+                                    tuple(r[c] for c in cols),
+                                )
+                        nconn.commit()
+                except Exception:
+                    pass
+
     @classmethod
     def build_workspace_db_name(cls, employee_id: str) -> str:
-        """Deterministically builds a collision-free personal DB name for an employee."""
+        """Deterministically builds a short, collision-free personal DB name for an employee."""
         slug = re.sub(r"[^a-zA-Z0-9]+", "_", employee_id.strip().lower()).strip("_")
         if not slug:
             slug = hashlib.sha256(employee_id.encode("utf-8")).hexdigest()[:10]
-        candidate = f"emp_work_{slug[:48]}"
+        candidate = f"emp_{slug[:52]}"
 
         # Ensure slug collision between distinct IDs (e.g., EMP-1 vs EMP_1) cannot occur
         existing_owner = cls._find_owner_by_db_name(candidate)
         if existing_owner and existing_owner != employee_id:
             suffix = hashlib.sha256(employee_id.encode("utf-8")).hexdigest()[:6]
-            candidate = f"emp_work_{slug[:40]}_{suffix}"
+            candidate = f"emp_{slug[:44]}_{suffix}"
         return _validate_db_name(candidate)
 
     @classmethod
@@ -219,7 +355,7 @@ class DBConnection:
                     cur.execute(f"USE `{db_name}`;")
                     cur.execute(
                         """
-                        CREATE TABLE IF NOT EXISTS datasets (
+                        CREATE TABLE IF NOT EXISTS files (
                             file_id VARCHAR(64) PRIMARY KEY,
                             filename VARCHAR(255) NOT NULL,
                             file_size VARCHAR(32) NOT NULL,
@@ -258,7 +394,7 @@ class DBConnection:
                     )
                     cur.execute(
                         """
-                        CREATE TABLE IF NOT EXISTS access_grants (
+                        CREATE TABLE IF NOT EXISTS access (
                             grantee_employee_id VARCHAR(50) PRIMARY KEY,
                             permission VARCHAR(32) NOT NULL DEFAULT 'use',
                             granted_by VARCHAR(50) NOT NULL,
@@ -276,7 +412,7 @@ class DBConnection:
         with cls._get_employee_sqlite(db_name) as conn:
             conn.execute(
                 """
-                CREATE TABLE IF NOT EXISTS datasets (
+                CREATE TABLE IF NOT EXISTS files (
                     file_id TEXT PRIMARY KEY,
                     filename TEXT NOT NULL,
                     file_size TEXT NOT NULL,
@@ -315,7 +451,7 @@ class DBConnection:
             )
             conn.execute(
                 """
-                CREATE TABLE IF NOT EXISTS access_grants (
+                CREATE TABLE IF NOT EXISTS access (
                     grantee_employee_id TEXT PRIMARY KEY,
                     permission TEXT NOT NULL DEFAULT 'use',
                     granted_by TEXT NOT NULL,
@@ -414,7 +550,7 @@ class DBConnection:
     def register_employee(
         cls, employee_id: str, employee_name: str, password: str
     ) -> Dict[str, Any]:
-        """Registers a new employee in `datavanta_admin` and creates their personal database."""
+        """Registers a new employee in `admin_db` and creates their personal database."""
         cls.init_tables()
         emp_id = employee_id.strip()
         emp_name = employee_name.strip()
@@ -504,7 +640,7 @@ class DBConnection:
 
     @classmethod
     def get_admin_employees_directory(cls) -> Dict[str, Any]:
-        """Returns total employee count and full employee registry from `datavanta_admin`."""
+        """Returns total employee count and full employee registry from `admin_db`."""
         cls.init_tables()
         admin_db = _validate_db_name(ADMIN_DB)
         rows: List[Dict[str, Any]] = []
@@ -577,7 +713,7 @@ class DBConnection:
                 with mysql_conn.cursor() as cur:
                     cur.execute(
                         """
-                        INSERT INTO datasets (
+                        INSERT INTO files (
                             file_id, filename, file_size, row_count, column_count,
                             quality_score, profile_json, raw_csv
                         )
@@ -600,7 +736,7 @@ class DBConnection:
         with cls._get_employee_sqlite(workspace_db) as conn:
             conn.execute(
                 """
-                INSERT INTO datasets (
+                INSERT INTO files (
                     file_id, filename, file_size, row_count, column_count,
                     quality_score, profile_json, raw_csv
                 )
@@ -726,7 +862,7 @@ class DBConnection:
                 with mysql_conn.cursor() as cur:
                     cur.execute(
                         """
-                        SELECT is_active FROM access_grants
+                        SELECT is_active FROM access
                         WHERE grantee_employee_id = %s AND is_active = 1 LIMIT 1;
                         """,
                         (requester,),
@@ -739,7 +875,7 @@ class DBConnection:
         with cls._get_employee_sqlite(workspace_db) as conn:
             row = conn.execute(
                 """
-                SELECT is_active FROM access_grants
+                SELECT is_active FROM access
                 WHERE grantee_employee_id = ? AND is_active = 1 LIMIT 1;
                 """,
                 (requester,),
@@ -769,7 +905,7 @@ class DBConnection:
                 with mysql_conn.cursor() as cur:
                     cur.execute(
                         """
-                        INSERT INTO access_grants (grantee_employee_id, permission, granted_by, is_active, revoked_at)
+                        INSERT INTO access (grantee_employee_id, permission, granted_by, is_active, revoked_at)
                         VALUES (%s, %s, %s, 1, NULL)
                         ON DUPLICATE KEY UPDATE
                             permission = VALUES(permission),
@@ -787,7 +923,7 @@ class DBConnection:
         with cls._get_employee_sqlite(workspace_db) as conn:
             conn.execute(
                 """
-                INSERT INTO access_grants (grantee_employee_id, permission, granted_by, is_active, revoked_at)
+                INSERT INTO access (grantee_employee_id, permission, granted_by, is_active, revoked_at)
                 VALUES (?, ?, ?, 1, NULL)
                 ON CONFLICT(grantee_employee_id) DO UPDATE SET
                     permission = excluded.permission,
@@ -824,7 +960,7 @@ class DBConnection:
                 with mysql_conn.cursor() as cur:
                     cur.execute(
                         """
-                        UPDATE access_grants
+                        UPDATE access
                         SET is_active = 0, revoked_at = CURRENT_TIMESTAMP
                         WHERE grantee_employee_id = %s;
                         """,
@@ -837,7 +973,7 @@ class DBConnection:
         with cls._get_employee_sqlite(workspace_db) as conn:
             conn.execute(
                 """
-                UPDATE access_grants
+                UPDATE access
                 SET is_active = 0, revoked_at = CURRENT_TIMESTAMP
                 WHERE grantee_employee_id = ?;
                 """,
@@ -923,7 +1059,7 @@ class DBConnection:
             rows = conn.execute(
                 """
                 SELECT grantee_employee_id, permission, granted_by, is_active, granted_at
-                FROM access_grants WHERE is_active = 1 ORDER BY granted_at DESC;
+                FROM access WHERE is_active = 1 ORDER BY granted_at DESC;
                 """
             ).fetchall()
             granted_to = [dict(r) for r in rows]
@@ -946,7 +1082,7 @@ class DBConnection:
             with cls._get_employee_sqlite(owner_db) as owner_conn:
                 grant = owner_conn.execute(
                     """
-                    SELECT permission, granted_at FROM access_grants
+                    SELECT permission, granted_at FROM access
                     WHERE grantee_employee_id = ? AND is_active = 1 LIMIT 1;
                     """,
                     (emp_id,),

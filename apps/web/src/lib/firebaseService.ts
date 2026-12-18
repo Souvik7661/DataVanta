@@ -122,13 +122,13 @@ export const firebaseService = {
 
       // Create lookup index, admin registry entry, and isolated workspace root in Cloud Firestore
       await Promise.all([
-        setDoc(doc(firestoreDb, 'employee_lookup', empKey), {
+        setDoc(doc(firestoreDb, 'lookup', empKey), {
           employee_id: empId,
           employee_name: empName,
           workspace_db: workspaceDb,
           uid: cred.user.uid,
         }),
-        setDoc(doc(firestoreDb, 'admin_employees', empKey), {
+        setDoc(doc(firestoreDb, 'employees', empKey), {
           employee_id: empId,
           employee_name: empName,
           workspace_db: workspaceDb,
@@ -182,7 +182,7 @@ export const firebaseService = {
       const cred = await signInWithEmailAndPassword(firebaseAuth, email, password);
       const idToken = await cred.user.getIdToken();
 
-      const empDoc = await getDoc(doc(firestoreDb, 'admin_employees', empKey));
+      const empDoc = await getDoc(doc(firestoreDb, 'employees', empKey));
       const data = empDoc.exists() ? empDoc.data() : null;
       const canonicalId = String(data?.employee_id || empId);
       const empName = String(data?.employee_name || cred.user.displayName || canonicalId);
@@ -192,13 +192,13 @@ export const firebaseService = {
       if (!empDoc.exists()) {
         const nowIso = new Date().toISOString();
         await Promise.all([
-          setDoc(doc(firestoreDb, 'employee_lookup', empKey), {
+          setDoc(doc(firestoreDb, 'lookup', empKey), {
             employee_id: canonicalId,
             employee_name: empName,
             workspace_db: workspaceDb,
             uid: cred.user.uid,
           }),
-          setDoc(doc(firestoreDb, 'admin_employees', empKey), {
+          setDoc(doc(firestoreDb, 'employees', empKey), {
             employee_id: canonicalId,
             employee_name: empName,
             workspace_db: workspaceDb,
@@ -250,7 +250,7 @@ export const firebaseService = {
   }> {
     if (!firestoreDb) throw new Error('Firestore not initialized');
     const empKey = employeeId.trim().toLowerCase();
-    const lookupSnap = await getDoc(doc(firestoreDb, 'employee_lookup', empKey));
+    const lookupSnap = await getDoc(doc(firestoreDb, 'lookup', empKey));
     const workspaceDb = String(lookupSnap.data()?.workspace_db || buildWorkspaceDbName(employeeId));
     const q = query(
       collection(firestoreDb, 'workspaces', workspaceDb, 'works'),
@@ -271,7 +271,7 @@ export const firebaseService = {
   }> {
     if (!firestoreDb) throw new Error('Firestore not initialized');
     const ownerKey = ownerEmployeeId.trim().toLowerCase();
-    const lookupSnap = await getDoc(doc(firestoreDb, 'employee_lookup', ownerKey));
+    const lookupSnap = await getDoc(doc(firestoreDb, 'lookup', ownerKey));
     if (!lookupSnap.exists()) {
       throw new Error(`Employee '${ownerEmployeeId}' does not exist.`);
     }
@@ -301,19 +301,19 @@ export const firebaseService = {
     }
     const uid = firebaseAuth.currentUser.uid;
     const empKey = employeeId.trim().toLowerCase();
-    const lookupSnap = await getDoc(doc(firestoreDb, 'employee_lookup', empKey));
+    const lookupSnap = await getDoc(doc(firestoreDb, 'lookup', empKey));
     const workspaceDb = String(lookupSnap.data()?.workspace_db || buildWorkspaceDbName(employeeId));
 
     const [outgoingSnap, incomingSnap] = await Promise.all([
       getDocs(
         query(
-          collection(firestoreDb, 'workspaces', workspaceDb, 'access_grants'),
+          collection(firestoreDb, 'workspaces', workspaceDb, 'access'),
           where('is_active', '==', true)
         )
       ),
       getDocs(
         query(
-          collectionGroup(firestoreDb, 'access_grants'),
+          collectionGroup(firestoreDb, 'access'),
           where('grantee_uid', '==', uid),
           where('is_active', '==', true)
         )
@@ -361,8 +361,8 @@ export const firebaseService = {
       throw new Error('You already have full access to your own workspace.');
     }
     const [ownerLookup, granteeLookup] = await Promise.all([
-      getDoc(doc(firestoreDb, 'employee_lookup', ownerId.toLowerCase())),
-      getDoc(doc(firestoreDb, 'employee_lookup', granteeId.toLowerCase())),
+      getDoc(doc(firestoreDb, 'lookup', ownerId.toLowerCase())),
+      getDoc(doc(firestoreDb, 'lookup', granteeId.toLowerCase())),
     ]);
     if (!granteeLookup.exists()) {
       throw new Error(`Target employee '${granteeId}' is not registered.`);
@@ -371,7 +371,7 @@ export const firebaseService = {
     const granteeUid = String(granteeLookup.data().uid);
     const canonicalGranteeId = String(granteeLookup.data().employee_id || granteeId);
 
-    await setDoc(doc(firestoreDb, 'workspaces', workspaceDb, 'access_grants', granteeUid), {
+    await setDoc(doc(firestoreDb, 'workspaces', workspaceDb, 'access', granteeUid), {
       grantee_uid: granteeUid,
       grantee_employee_id: canonicalGranteeId,
       owner_uid: firebaseAuth.currentUser.uid,
@@ -406,7 +406,7 @@ export const firebaseService = {
     const workspaceDb = String(ownerLookup.data()?.workspace_db || buildWorkspaceDbName(ownerId));
     const granteeUid = String(granteeLookup.data().uid);
 
-    await updateDoc(doc(firestoreDb, 'workspaces', workspaceDb, 'access_grants', granteeUid), {
+    await updateDoc(doc(firestoreDb, 'workspaces', workspaceDb, 'access', granteeUid), {
       is_active: false,
       revoked_at: new Date().toISOString(),
     });
@@ -418,7 +418,7 @@ export const firebaseService = {
     if (!firestoreDb || !firebaseAuth?.currentUser) return null;
     try {
       const snap = await getDocs(
-        query(collection(firestoreDb, 'admin_employees'), orderBy('created_at', 'desc'))
+        query(collection(firestoreDb, 'employees'), orderBy('created_at', 'desc'))
       );
       const employees: AdminEmployeeRecord[] = snap.docs.map((d) => {
         const r = d.data();
@@ -432,7 +432,7 @@ export const firebaseService = {
         };
       });
       return {
-        admin_database: 'Cloud Firestore (admin_employees)',
+        admin_database: 'Cloud Firestore (employees)',
         total_employees: employees.length,
         employees,
       };
