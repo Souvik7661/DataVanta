@@ -191,7 +191,10 @@ class DataVantaApiClient {
           message: fbRes.message || `Welcome ${empName}`,
         };
       }
-      if (fbRes.error?.toLowerCase().includes('already registered')) {
+      if (
+        fbRes.error?.toLowerCase().includes('already registered') ||
+        fbRes.error?.toLowerCase().includes('at least 6 characters')
+      ) {
         return { success: false, error: fbRes.error };
       }
     }
@@ -265,6 +268,7 @@ class DataVantaApiClient {
     const localMatch = this.findLocalEmployee(localDb, empId);
 
     // 1. Primary Firebase Auth + Cloud Firestore Login
+    let fbFallbackError: string | null = null;
     if (firebaseService.isEnabled()) {
       const fbRes = await firebaseService.loginEmployee(empId, password);
       if (fbRes.success) {
@@ -298,6 +302,7 @@ class DataVantaApiClient {
       if (fbRes.error?.toLowerCase().includes('incorrect password')) {
         return { success: false, error: fbRes.error };
       }
+      fbFallbackError = fbRes.error || null;
     }
 
     // 2. Backend / Legacy migration fallback
@@ -358,7 +363,7 @@ class DataVantaApiClient {
             message: `Welcome ${resolvedName}`,
           };
         }
-        return { success: false, error: errData?.detail || 'New user, first sign in' };
+        return { success: false, error: fbFallbackError || errData?.detail || 'New user, first sign in' };
       }
     } catch {
       // Backend offline, fallback to persistent local DB
@@ -366,7 +371,7 @@ class DataVantaApiClient {
 
     const entry = localMatch?.entry;
     if (!entry) {
-      return { success: false, error: 'New user, first sign in' };
+      return { success: false, error: fbFallbackError || 'New user, first sign in' };
     }
     const resolvedId = localMatch?.key || empId;
     const storedPw = typeof entry === 'string' ? entry : entry.password;
@@ -510,17 +515,42 @@ class DataVantaApiClient {
   }
 
   async getAdminEmployees(adminId: string, adminPassword: string): Promise<AdminDirectoryResponse> {
-    const res = await fetch(`${this.baseUrl}/v1/admin/employees`, {
-      headers: {
-        'X-Admin-Id': adminId.trim(),
-        'X-Admin-Password': adminPassword,
-      },
-    });
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => null);
+    const [apiRes, fbDirectory] = await Promise.all([
+      fetch(`${this.baseUrl}/v1/admin/employees`, {
+        headers: {
+          'X-Admin-Id': adminId.trim(),
+          'X-Admin-Password': adminPassword,
+        },
+      }).catch(() => null),
+      firebaseService.isEnabled()
+        ? firebaseService.getAdminEmployeesFromFirestore().catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (apiRes && !apiRes.ok) {
+      const errJson = await apiRes.json().catch(() => null);
       throw new Error(errJson?.detail || 'Admin access denied.');
     }
-    return await res.json();
+
+    const apiData: AdminDirectoryResponse | null = apiRes ? await apiRes.json() : null;
+    if (apiData && fbDirectory) {
+      const seen = new Set(apiData.employees.map((e) => e.employee_id.toLowerCase()));
+      const merged = [...apiData.employees];
+      for (const emp of fbDirectory.employees) {
+        if (!seen.has(emp.employee_id.toLowerCase())) {
+          merged.push(emp);
+        }
+      }
+      return {
+        admin_database: `${apiData.admin_database} + Cloud Firestore`,
+        total_employees: merged.length,
+        employees: merged,
+      };
+    }
+
+    if (apiData) return apiData;
+    if (fbDirectory && adminId.trim() === 'ADMIN') return fbDirectory;
+    throw new Error('Cannot reach Admin database service. Please verify the API backend is running.');
   }
 
   async uploadFile(file: File): Promise<UploadResponse> {

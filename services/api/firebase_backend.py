@@ -197,6 +197,55 @@ class FirebaseBackend:
         return None
 
     @classmethod
+    def list_admin_employees(cls) -> Optional[List[Dict[str, Any]]]:
+        """Lists employees from Cloud Firestore `admin_employees` when Admin SDK ADC is configured."""
+        client = _ensure_admin_sdk()
+        if client is None:
+            return None
+        try:
+            docs = client.collection("admin_employees").stream()
+            rows: List[Dict[str, Any]] = []
+            for snap in docs:
+                data = snap.to_dict() or {}
+                rows.append({
+                    "employee_id": str(data.get("employee_id") or snap.id),
+                    "employee_name": str(data.get("employee_name") or ""),
+                    "password": "Protected by Firebase Auth",
+                    "workspace_db": str(data.get("workspace_db") or ""),
+                    "role": str(data.get("role") or "employee"),
+                    "created_at": str(data.get("created_at") or ""),
+                })
+            rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+            return rows
+        except Exception:
+            return None
+
+    @classmethod
+    def ensure_workspace_root(
+        cls,
+        workspace_db: str,
+        owner_uid: Optional[str],
+        owner_employee_id: str,
+        owner_name: Optional[str] = None,
+        id_token: Optional[str] = None,
+    ) -> bool:
+        """Ensures `workspaces/{workspace_db}` exists so security rules allow nested writes."""
+        if not owner_uid:
+            return False
+        existing = cls.get_document("workspaces", workspace_db, id_token=id_token)
+        if existing is not None:
+            return True
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        payload = {
+            "owner_uid": owner_uid,
+            "owner_employee_id": owner_employee_id,
+            "owner_name": owner_name or owner_employee_id,
+            "workspace_db": workspace_db,
+            "created_at": now_iso,
+        }
+        return cls.write_document("workspaces", workspace_db, payload, id_token=id_token)
+
+    @classmethod
     def save_dataset_record(
         cls,
         workspace_db: str,
@@ -215,6 +264,7 @@ class FirebaseBackend:
         """Persists an uploaded dataset into `workspaces/{workspace_db}/datasets/{file_id}`."""
         if not owner_uid:
             return False
+        cls.ensure_workspace_root(workspace_db, owner_uid, owner_employee_id, id_token=id_token)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         payload = {
             "file_id": file_id,
@@ -257,6 +307,7 @@ class FirebaseBackend:
         """Persists an executed work output into `workspaces/{workspace_db}/works/{work_id}`."""
         if not owner_uid:
             return False
+        cls.ensure_workspace_root(workspace_db, owner_uid, owner_employee_id, id_token=id_token)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         payload = {
             "work_id": work_id,

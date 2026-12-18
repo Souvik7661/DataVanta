@@ -288,14 +288,25 @@ def admin_list_employees(
     x_admin_id: Optional[str] = Header(default=None, alias="X-Admin-Id"),
     x_admin_password: Optional[str] = Header(default=None, alias="X-Admin-Password"),
 ):
-    """Admin-only endpoint exposing the separate `datavanta_admin` employee registry."""
+    """Admin-only endpoint exposing the separate `datavanta_admin` & Cloud Firestore employee registry."""
     _enforce_rate_limit(request, "admin")
     if not x_admin_id or not x_admin_password or not DBConnection.verify_admin(x_admin_id, x_admin_password):
         raise HTTPException(
             status_code=403,
             detail="Admin access only: invalid or missing administrator credentials.",
         )
-    return DBConnection.get_admin_employees_directory()
+    directory = DBConnection.get_admin_employees_directory()
+    fb_rows = FirebaseBackend.list_admin_employees()
+    if fb_rows:
+        existing_ids = {str(e.get("employee_id", "")).lower() for e in directory.get("employees", [])}
+        merged = list(directory.get("employees", []))
+        for row in fb_rows:
+            if str(row.get("employee_id", "")).lower() not in existing_ids:
+                merged.append(row)
+        directory["employees"] = merged
+        directory["total_employees"] = len(merged)
+        directory["admin_database"] = f"{directory.get('admin_database', 'datavanta_admin')} + Cloud Firestore"
+    return directory
 
 
 @app.get("/v1/health")
